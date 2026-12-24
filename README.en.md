@@ -26,7 +26,7 @@ Hubby lives at the edge of your screen. At rest you only see a thin handle. Poin
     <td width="50%" valign="top">
       <img src="docs/images/animated/mixer-en.webp" alt="Mixer" width="100%">
       <h3>Mixer</h3>
-      <p>All apps in one window. Each one can have its own output device.</p>
+      <p>All apps and the microphone in one window. Each app can have its own output device.</p>
     </td>
   </tr>
   <tr>
@@ -50,7 +50,7 @@ Hubby lives at the edge of your screen. At rest you only see a thin handle. Poin
     <td width="50%" valign="top">
       <img src="docs/images/animated/devices-en.webp" alt="Devices" width="100%">
       <h3>Devices</h3>
-      <p>Battery level of mice, headphones and other devices that report it.</p>
+      <p>Battery level of mice, keyboards, headphones and gamepads. Hubby knows over 500 models, though not every one is supported.</p>
     </td>
   </tr>
 </table>
