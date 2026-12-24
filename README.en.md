@@ -111,6 +111,12 @@ You can change every shortcut in the settings.
 
 Open an [issue](https://github.com/dimasomewhere/hubby/issues): what happened, your Hubby version and your Windows version.
 
-Hubby's source code is closed. This repository holds only the installers and the description.
+## Source code
+
+Hubby is open source under [GPL-3.0](LICENSE). You can study, change and share the code. If you distribute a modified copy, its code must be open under GPL-3.0 too.
+
+[BUILD.md](BUILD.md) explains how to build Hubby. Third-party parts and their licences are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+The Hubby name and logo are not covered by the licence: give your copy another name.
 
 [Terms of use](TERMS.md) · [Privacy policy](PRIVACY.md) (in Russian)
