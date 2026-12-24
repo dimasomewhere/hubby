@@ -1,0 +1,241 @@
+using System.Collections.Generic;
+
+namespace EdgeMixer
+{
+    /// <summary>
+    /// The texts of the interface in every language but Russian and English, which stand at their call sites. The key is
+    /// the English text, exactly as it is passed to <see cref="Loc.S"/>; the order is that of <see cref="Loc.Extra"/>.
+    /// </summary>
+    static class Translations
+    {
+        public static readonly Dictionary<string, string[]> All = new Dictionary<string, string[]>
+        {
+            // the order in every row: de, es, fr, it, pt, ar, zh, ja
+
+            // settings
+            ["Settings"] = new[] { "Einstellungen", "Ajustes", "Réglages", "Impostazioni", "Ajustes", "الإعدادات", "设置", "設定" },
+            ["Language"] = new[] { "Sprache", "Idioma", "Langue", "Lingua", "Idioma", "اللغة", "语言", "言語" },
+            [", not shown: "] = new[] { ", nicht angezeigt: ", ", no mostradas: ", ", non affichées : ", ", non mostrate: ", ", não exibidos: ", "، غير معروضة: ", "，未显示：", "、非表示: " },
+            ["Buttons shown"] = new[] { "Angezeigte Tasten", "Botones visibles", "Boutons affichés", "Pulsanti visibili", "Botões visíveis", "الأزرار المعروضة", "显示的按钮", "表示するボタン" },
+            ["Main volume"] = new[] { "Gesamtlautstärke", "Volumen general", "Volume général", "Volume generale", "Volume geral", "مستوى الصوت العام", "主音量", "全体の音量" },
+            ["System sounds"] = new[] { "Systemtöne", "Sonidos del sistema", "Sons système", "Suoni di sistema", "Sons do sistema", "أصوات النظام", "系统声音", "システム音" },
+            ["Hide inactive"] = new[] { "Inaktive ausblenden", "Ocultar inactivas", "Masquer les inactives", "Nascondi inattive", "Ocultar inativos", "إخفاء غير النشطة", "隐藏未播放的应用", "無音のアプリを隠す" },
+            ["Player"] = new[] { "Player", "Reproductor", "Lecteur", "Lettore", "Player", "المشغل", "播放器", "プレーヤー" },
+            ["Auto"] = new[] { "Automatisch", "Automático", "Auto", "Automatico", "Automático", "تلقائي", "自动", "自動" },
+            ["Auto: Spotify first, otherwise whatever is playing"] = new[]
+            {
+                "Automatisch: zuerst Spotify, sonst was gerade läuft", "Automático: primero Spotify; si no, lo que suene",
+                "Auto : Spotify d’abord, sinon ce qui est en lecture", "Automatico: prima Spotify, altrimenti ciò che è in riproduzione",
+                "Automático: primeiro o Spotify; senão, o que estiver tocando", "تلقائي: Spotify أولًا، وإلا فما يُشغَّل الآن",
+                "自动：优先 Spotify，否则为正在播放的内容", "自動: まず Spotify、なければ再生中のもの",
+            },
+            ["Music on a website? Choose a separate browser and open only the music there, for example Spotify in Edge. The player stays with it even while a video plays in another browser. Its volume is separate too"] = new[]
+            {
+                "Musik auf einer Website? Wähle dafür einen eigenen Browser und öffne dort nur die Musik, zum Beispiel Spotify in Edge. Der Player bleibt bei ihm, auch wenn in einem anderen Browser ein Video läuft. Die Lautstärke ist ebenfalls getrennt",
+                "¿Música en un sitio web? Elige un navegador aparte y abre en él solo la música, por ejemplo Spotify en Edge. El reproductor se queda con él aunque se reproduzca un vídeo en otro navegador. Su volumen también es independiente",
+                "De la musique sur un site ? Choisissez un navigateur à part et n’y ouvrez que la musique, par exemple Spotify dans Edge. Le lecteur reste avec lui, même si une vidéo est lue dans un autre navigateur. Son volume est aussi séparé",
+                "Musica su un sito? Scegli un browser a parte e apri lì solo la musica, per esempio Spotify in Edge. Il lettore resta con quel browser anche se in un altro è in riproduzione un video. Anche il volume è separato",
+                "Música em um site? Escolha um navegador separado e abra nele só a música, por exemplo o Spotify no Edge. O player fica com ele mesmo que um vídeo toque em outro navegador. O volume também é separado",
+                "موسيقى على موقع ويب؟ اختر لها متصفحًا منفصلًا وافتح فيه الموسيقى فقط، مثل Spotify في Edge. يبقى المشغل معه حتى عند تشغيل فيديو في متصفح آخر. ومستوى صوته منفصل أيضًا",
+                "在网站上听音乐？请选择一个单独的浏览器，并只在其中打开音乐，例如在 Edge 中打开 Spotify。即使其他浏览器正在播放视频，播放器也会跟随它。它的音量也是独立的",
+                "ウェブサイトで音楽を聴く場合は、専用のブラウザーを選び、そこでは音楽だけを開いてください（例: Edge で Spotify）。別のブラウザーで動画を再生しても、プレーヤーはそのブラウザーのままです。音量も別々になります",
+            },
+            ["Adaptive colors"] = new[] { "Adaptive Farben", "Colores adaptables", "Couleurs adaptatives", "Colori adattivi", "Cores adaptáveis", "ألوان متكيفة", "自适应颜色", "アダプティブカラー" },
+            ["The gradient takes its colors from the song’s cover"] = new[]
+            {
+                "Der Verlauf übernimmt die Farben des Covers", "El degradado toma los colores de la portada",
+                "Le dégradé reprend les couleurs de la pochette", "La sfumatura riprende i colori della copertina",
+                "O gradiente usa as cores da capa da música", "يأخذ التدرج ألوانه من غلاف الأغنية",
+                "渐变采用歌曲封面的颜色", "グラデーションは曲のジャケットの色になります",
+            },
+            ["Hidden apps"] = new[] { "Ausgeblendete Apps", "Apps ocultas", "Apps masquées", "App nascoste", "Apps ocultos", "التطبيقات المخفية", "隐藏的应用", "非表示のアプリ" },
+            ["Click an app to bring it back to the panel"] = new[]
+            {
+                "Klicke auf eine App, um sie wieder im Panel anzuzeigen", "Haz clic en una app para devolverla al panel",
+                "Cliquez sur une app pour la réafficher dans le panneau", "Fai clic su un’app per riportarla nel pannello",
+                "Clique em um app para trazê-lo de volta ao painel", "انقر على تطبيق لإعادته إلى اللوحة",
+                "点击应用即可将其恢复到面板", "アプリをクリックするとパネルに戻ります",
+            },
+            ["Theme"] = new[] { "Design", "Tema", "Thème", "Tema", "Tema", "المظهر", "主题", "テーマ" },
+            ["Match Windows"] = new[] { "Wie Windows", "Como Windows", "Comme Windows", "Come Windows", "Como no Windows", "مثل Windows", "跟随 Windows", "Windows に合わせる" },
+            ["Dark"] = new[] { "Dunkel", "Oscuro", "Sombre", "Scuro", "Escuro", "داكن", "深色", "ダーク" },
+            ["Light"] = new[] { "Hell", "Claro", "Clair", "Chiaro", "Claro", "فاتح", "浅色", "ライト" },
+            ["Glass"] = new[] { "Glas", "Cristal", "Verre", "Vetro", "Vidro", "زجاجي", "玻璃", "ガラス" },
+            ["Start with Windows"] = new[] { "Mit Windows starten", "Iniciar con Windows", "Lancer avec Windows", "Avvia con Windows", "Iniciar com o Windows", "التشغيل مع Windows", "随 Windows 启动", "Windows 起動時に開始" },
+
+            // the card of an app
+            ["Heard in Solo"] = new[] { "Bei Solo hörbar", "Se oye en Solo", "Audible en Solo", "Udibile in Solo", "Audível no Solo", "مسموع في وضع سولو", "独奏时可听到", "ソロ中も聞こえる" },
+            [", Solo"] = new[] { ", Solo", ", Solo", ", Solo", ", Solo", ", Solo", "، سولو", "，独奏", "、ソロ" },
+            ["Open the window: "] = new[] { "Fenster öffnen: ", "Abrir la ventana: ", "Ouvrir la fenêtre : ", "Apri la finestra: ", "Abrir a janela: ", "فتح النافذة: ", "打开窗口：", "ウィンドウを開く: " },
+            ["Mute"] = new[] { "Stumm", "Silenciar", "Muet", "Muto", "Silenciar", "كتم الصوت", "静音", "ミュート" },
+            ["Always show"] = new[] { "Immer anzeigen", "Mostrar siempre", "Toujours afficher", "Mostra sempre", "Mostrar sempre", "إظهار دائمًا", "始终显示", "常に表示" },
+            ["Hide from panel"] = new[] { "Aus Panel ausblenden", "Ocultar del panel", "Masquer du panneau", "Nascondi dal pannello", "Ocultar do painel", "إخفاء من اللوحة", "从面板中隐藏", "パネルから隠す" },
+            ["Show in panel again"] = new[] { "Wieder im Panel anzeigen", "Volver a mostrar en el panel", "Réafficher dans le panneau", "Mostra di nuovo nel pannello", "Mostrar novamente no painel", "إعادة الإظهار في اللوحة", "重新显示在面板中", "パネルに再表示" },
+            ["Undo"] = new[] { "Rückgängig", "Deshacer", "Annuler", "Annulla", "Desfazer", "تراجع", "撤销", "元に戻す" },
+            ["The microphone is hidden.\nYou can restore it in Settings"] = new[]
+            {
+                "Mikrofon ausgeblendet.\nEinblenden in Einstellungen", "El micrófono está oculto.\nRestáuralo en Ajustes",
+                "Le micro est masqué.\nRétablissez-le dans Réglages", "Il microfono è nascosto.\nRipristinalo in Impostazioni",
+                "O microfone está oculto.\nRestaure-o em Ajustes", "الميكروفون مخفي.\nيمكن استعادته من الإعدادات",
+                "麦克风已隐藏。\n可在设置中恢复", "マイクを非表示にしました。\n設定から元に戻せます",
+            },
+            ["The button is hidden.\nYou can restore it in Settings"] = new[]
+            {
+                "Taste ausgeblendet.\nEinblenden in Einstellungen", "El botón está oculto.\nRestáuralo en Ajustes",
+                "Le bouton est masqué.\nRétablissez-le dans Réglages", "Il pulsante è nascosto.\nRipristinalo in Impostazioni",
+                "O botão está oculto.\nRestaure-o em Ajustes", "الزر مخفي.\nيمكن استعادته من الإعدادات",
+                "按钮已隐藏。\n可在设置中恢复", "ボタンを非表示にしました。\n設定から元に戻せます",
+            },
+            ["The app is hidden.\nYou can restore it in Settings"] = new[]
+            {
+                "App ausgeblendet. Einblenden\nin den Einstellungen möglich", "La app está oculta.\nRestáurala en Ajustes",
+                "L’app est masquée.\nRétablissez-la dans Réglages", "L’app è nascosta.\nRipristinala in Impostazioni",
+                "O app está oculto.\nRestaure-o em Ajustes", "التطبيق مخفي.\nيمكن استعادته من الإعدادات",
+                "应用已隐藏。\n可在设置中恢复", "アプリを非表示にしました。\n設定から元に戻せます",
+            },
+            ["You have several active windows"] = new[] { "Mehrere aktive Fenster", "Hay varias ventanas activas", "Plusieurs fenêtres actives", "Più finestre attive", "Há várias janelas ativas", "لديك عدة نوافذ نشطة", "有多个活动窗口", "複数のウィンドウで再生中" },
+            ["Window "] = new[] { "Fenster ", "Ventana ", "Fenêtre ", "Finestra ", "Janela ", "نافذة ", "窗口 ", "ウィンドウ " },
+            ["App "] = new[] { "App ", "App ", "App ", "App ", "App ", "تطبيق ", "应用 ", "アプリ " },
+            ["No output device"] = new[] { "Kein Ausgabegerät", "Sin dispositivo de salida", "Aucun périphérique de sortie", "Nessun dispositivo di uscita", "Nenhum dispositivo de saída", "لا يوجد جهاز إخراج", "无输出设备", "出力デバイスなし" },
+            ["Couldn’t switch the microphone"] = new[] { "Mikrofon konnte nicht gewechselt werden", "No se pudo cambiar el micrófono", "Impossible de changer de micro", "Impossibile cambiare microfono", "Não foi possível trocar o microfone", "تعذّر تبديل الميكروفون", "无法切换麦克风", "マイクを切り替えられませんでした" },
+            ["No output devices"] = new[] { "Keine Ausgabegeräte", "Sin dispositivos de salida", "Aucun périphérique", "Nessun dispositivo", "Nenhum dispositivo", "لا توجد أجهزة إخراج", "没有输出设备", "出力デバイスなし" },
+            ["Speakers"] = new[] { "Lautsprecher", "Altavoces", "Haut-parleurs", "Altoparlanti", "Alto-falantes", "مكبرات الصوت", "扬声器", "スピーカー" },
+
+            // mixer, devices, player
+            ["Mixer"] = new[] { "Mixer", "Mezclador", "Mixeur", "Mixer", "Mixer", "خالط الصوت", "混音器", "ミキサー" },
+            ["Devices"] = new[] { "Geräte", "Dispositivos", "Appareils", "Dispositivi", "Dispositivos", "الأجهزة", "设备", "デバイス" },
+            ["No devices with a battery"] = new[] { "Keine Geräte mit Akku", "No hay dispositivos con batería", "Aucun appareil avec batterie", "Nessun dispositivo con batteria", "Nenhum dispositivo com bateria", "لا توجد أجهزة ببطارية", "没有带电池的设备", "バッテリー搭載デバイスなし" },
+            ["This computer"] = new[] { "Dieser Computer", "Este equipo", "Cet ordinateur", "Questo computer", "Este computador", "هذا الكمبيوتر", "此电脑", "このコンピューター" },
+            [" (left)"] = new[] { " (links)", " (izquierdo)", " (gauche)", " (sinistro)", " (esquerdo)", " (الأيسر)", "（左）", "（左）" },
+            [" (right)"] = new[] { " (rechts)", " (derecho)", " (droit)", " (destro)", " (direito)", " (الأيمن)", "（右）", "（右）" },
+            [" (case)"] = new[] { " (Ladecase)", " (estuche)", " (boîtier)", " (custodia)", " (estojo)", " (العلبة)", "（充电盒）", "（ケース）" },
+            ["Nothing is playing"] = new[] { "Keine Wiedergabe", "No se reproduce nada", "Aucune lecture en cours", "Nessuna riproduzione", "Nada em reprodução", "لا يوجد تشغيل حاليًا", "当前没有播放", "再生中の曲はありません" },
+
+            // the tray menu
+            ["Show panel"] = new[] { "Panel anzeigen", "Mostrar panel", "Afficher le panneau", "Mostra pannello", "Mostrar painel", "إظهار اللوحة", "显示面板", "パネルを表示" },
+            ["Exit"] = new[] { "Beenden", "Salir", "Quitter", "Esci", "Sair", "إنهاء", "退出", "終了" },
+
+            // only spoken by the screen reader
+            [", muted"] = new[] { ", stummgeschaltet", ", silenciado", ", son coupé", ", audio disattivato", ", sem som", "، الصوت مكتوم", "，已静音", "、ミュート中" },
+            [", mute"] = new[] { ", stummschalten", ", silenciar", ", couper le son", ", disattiva audio", ", desativar som", "، كتم الصوت", "，静音", "、ミュート" },
+            [", charging"] = new[] { ", wird geladen", ", cargando", ", en charge", ", in carica", ", carregando", "، قيد الشحن", "，正在充电", "、充電中" },
+            [", selected"] = new[] { ", ausgewählt", ", seleccionado", ", sélectionné", ", selezionato", ", selecionado", "، محدد", "，已选择", "、選択中" },
+            [", paused"] = new[] { ", pausiert", ", en pausa", ", en pause", ", in pausa", ", pausado", "، متوقف مؤقتًا", "，已暂停", "、一時停止中" },
+            ["Volume"] = new[] { "Lautstärke", "Volumen", "Volume", "Volume", "Volume", "مستوى الصوت", "音量", "音量" },
+            ["Window volume"] = new[] { "Fensterlautstärke", "Volumen de la ventana", "Volume de la fenêtre", "Volume della finestra", "Volume da janela", "مستوى صوت النافذة", "窗口音量", "ウィンドウの音量" },
+            ["Close"] = new[] { "Schließen", "Cerrar", "Fermer", "Chiudi", "Fechar", "إغلاق", "关闭", "閉じる" },
+            ["Back"] = new[] { "Zurück", "Atrás", "Retour", "Indietro", "Voltar", "رجوع", "返回", "戻る" },
+            ["Actions"] = new[] { "Aktionen", "Acciones", "Actions", "Azioni", "Ações", "إجراءات", "操作", "操作" },
+            ["Show "] = new[] { "Einblenden: ", "Mostrar ", "Afficher ", "Mostra ", "Mostrar ", "إظهار ", "显示 ", "再表示: " },
+            ["Devices: "] = new[] { "Geräte: ", "Dispositivos: ", "Appareils : ", "Dispositivi: ", "Dispositivos: ", "الأجهزة: ", "设备：", "デバイス: " },
+            ["none with a battery"] = new[] { "keine mit Akku", "ninguno con batería", "aucun avec batterie", "nessuno con batteria", "nenhum com bateria", "لا يوجد جهاز ببطارية", "没有带电池的设备", "バッテリー搭載なし" },
+            ["Output device: "] = new[] { "Ausgabegerät: ", "Dispositivo de salida: ", "Périphérique de sortie : ", "Dispositivo di uscita: ", "Dispositivo de saída: ", "جهاز الإخراج: ", "输出设备：", "出力デバイス: " },
+            ["Previous"] = new[] { "Zurück", "Anterior", "Précédent", "Precedente", "Anterior", "السابق", "上一首", "前へ" },
+            ["Next"] = new[] { "Weiter", "Siguiente", "Suivant", "Successivo", "Próxima", "التالي", "下一首", "次へ" },
+            ["Pause"] = new[] { "Pause", "Pausa", "Pause", "Pausa", "Pausar", "إيقاف مؤقت", "暂停", "一時停止" },
+            ["Play"] = new[] { "Wiedergabe", "Reproducir", "Lecture", "Riproduci", "Reproduzir", "تشغيل", "播放", "再生" },
+            ["Player: "] = new[] { "Player: ", "Reproductor: ", "Lecteur : ", "Lettore: ", "Player: ", "المشغّل: ", "播放器：", "プレーヤー: " },
+            ["nothing is playing"] = new[] { "keine Wiedergabe", "no se reproduce nada", "aucune lecture en cours", "nessuna riproduzione", "nada em reprodução", "لا يوجد تشغيل حاليًا", "当前没有播放", "再生中の曲はありません" },
+            ["Open the source: "] = new[] { "Quelle öffnen: ", "Abrir la fuente: ", "Ouvrir la source : ", "Apri la sorgente: ", "Abrir a origem: ", "فتح المصدر: ", "打开来源：", "再生元を開く: " },
+            // microphone, own output, shortcuts, tray
+            ["Microphone"] = new[] { "Mikrofon", "Micrófono", "Micro", "Microfono", "Microfone", "الميكروفون", "麦克风", "マイク" },
+            ["Low battery"] = new[] { "Akku schwach", "Batería baja", "Batterie faible", "Batteria scarica", "Bateria fraca", "البطارية منخفضة", "电量低", "バッテリー残量低下" },
+            ["Low device battery"] = new[] { "Schwacher Geräteakku", "Batería baja de dispositivos", "Batterie faible des appareils", "Batteria scarica dei dispositivi", "Bateria fraca dos dispositivos", "انخفاض بطارية الأجهزة", "设备电量低", "デバイスのバッテリー低下" },
+            ["Device connections"] = new[] { "Verbundene Geräte", "Conexión de dispositivos", "Connexion d’appareils", "Connessione dispositivi", "Conexão de dispositivos", "اتصال الأجهزة", "设备连接", "デバイスの接続" },
+            ["Connected"] = new[] { "Verbunden", "Conectado", "Connecté", "Connesso", "Conectado", "تم الاتصال", "已连接", "接続しました" },
+            ["Disconnected"] = new[] { "Getrennt", "Desconectado", "Déconnecté", "Disconnesso", "Desconectado", "انقطع الاتصال", "已断开", "切断しました" },
+            ["Favorites only"] = new[] { "Nur Favoriten", "Solo favoritos", "Favoris seuls", "Solo preferiti", "Só favoritos", "المفضلة فقط", "仅收藏", "お気に入りのみ" },
+            ["Mark servers in INCY"] = new[] { "Server in INCY markieren", "Marca servidores en INCY", "Marquez-les dans INCY", "Segna i server in INCY", "Marque servidores no INCY", "حدِّد الخوادم في INCY", "请在 INCY 中收藏服务器", "INCY でサーバーを登録" },
+            ["ms"] = new[] { "ms", "ms", "ms", "ms", "ms", "ms", "ms", "ms" },
+            ["Connecting…"] = new[] { "Verbindet…", "Conectando…", "Connexion…", "Connessione…", "Conectando…", "جارٍ الاتصال…", "正在连接…", "接続中…" },
+            ["Disconnecting…"] = new[] { "Trennt…", "Desconectando…", "Déconnexion…", "Disconnessione…", "Desconectando…", "جارٍ قطع الاتصال…", "正在断开…", "切断中…" },
+            ["Disconnected. Sound: {0}"] = new[] { "Getrennt. Ton: {0}", "Desconectado. Sonido: {0}", "Déconnecté. Son : {0}", "Disconnesso. Audio: {0}", "Desconectado. Som: {0}", "انقطع الاتصال. الصوت: {0}", "已断开。声音：{0}", "切断しました。出力先：{0}" },
+            ["Mouse"] = new[] { "Maus", "Ratón", "Souris", "Mouse", "Rato", "الفأرة", "鼠标", "マウス" },
+            ["Keyboard"] = new[] { "Tastatur", "Teclado", "Clavier", "Tastiera", "Teclado", "لوحة المفاتيح", "键盘", "キーボード" },
+            ["Gamepad"] = new[] { "Gamepad", "Mando", "Manette", "Gamepad", "Comando", "يد التحكم", "游戏手柄", "ゲームパッド" },
+            ["Phone"] = new[] { "Telefon", "Teléfono", "Téléphone", "Telefono", "Telefone", "الهاتف", "手机", "スマートフォン" },
+            ["USB drive"] = new[] { "USB-Laufwerk", "Unidad USB", "Clé USB", "Unità USB", "Unidade USB", "وحدة تخزين USB", "U 盘", "USB ドライブ" },
+            ["A volume for everyone in your voice channel.\nAccept Hubby’s request in the Discord window"] = new[]
+            {
+                "Lautstärke für jede Person im Sprachkanal.\nAnfrage von Hubby im Discord-Fenster annehmen",
+                "Volumen de cada persona del canal de voz.\nAcepta la solicitud de Hubby en la ventana de Discord",
+                "Volume de chaque personne du salon vocal.\nAcceptez la demande de Hubby dans la fenêtre Discord",
+                "Volume di ogni persona nel canale vocale.\nAccetta la richiesta di Hubby nella finestra di Discord",
+                "Volume de cada pessoa no canal de voz.\nAceite a solicitação do Hubby na janela do Discord",
+                "مستوى صوت كل شخص في القناة الصوتية.\nاقبل طلب Hubby في نافذة Discord",
+                "单独调节语音频道里每个人的音量。\n请在 Discord 窗口中接受 Hubby 的请求",
+                "ボイスチャンネルの参加者ごとの音量を調整。\nDiscord のウィンドウで Hubby のリクエストを承認してください",
+            },
+            ["Position"] = new[] { "Position", "Posición", "Position", "Posizione", "Posição", "الموضع", "位置", "位置" },
+            ["Right"] = new[] { "Rechts", "Derecha", "À droite", "A destra", "À direita", "يمين", "右侧", "右" },
+            ["Left"] = new[] { "Links", "Izquierda", "À gauche", "A sinistra", "À esquerda", "يسار", "左侧", "左" },
+            ["Right edge"] = new[] { "Rechter Rand", "Borde derecho", "Bord droit", "Bordo destro", "Borda direita", "الحافة اليمنى", "右边缘", "右端" },
+            ["Left edge"] = new[] { "Linker Rand", "Borde izquierdo", "Bord gauche", "Bordo sinistro", "Borda esquerda", "الحافة اليسرى", "左边缘", "左端" },
+            ["Monitor "] = new[] { "Monitor ", "Monitor ", "Écran ", "Monitor ", "Monitor ", "الشاشة ", "显示器 ", "ディスプレイ " },
+            [", main"] = new[] { ", Hauptmonitor", ", principal", ", principal", ", principale", ", principal", "، الرئيسية", "，主显示器", "、メイン" },
+            ["Hide Player"] = new[] { "Player ausblenden", "Ocultar el reproductor", "Masquer le lecteur", "Nascondi lettore", "Ocultar player", "إخفاء المشغل", "隐藏播放器", "プレーヤーを非表示" },
+            ["Open by touching the edge"] = new[] { "Öffnen durch Berühren des Rands", "Abrir al tocar el borde", "Ouvrir en touchant le bord", "Apri toccando il bordo", "Abrir ao tocar a borda", "الفتح بلمس الحافة", "触碰边缘时打开", "端に触れて開く" },
+            ["Point at any spot on the chosen edge"] = new[] { "Zeige auf eine beliebige Stelle des gewählten Rands", "Apunta a cualquier punto del borde elegido", "Pointez n’importe où sur le bord choisi", "Punta un punto qualsiasi del bordo scelto", "Aponte para qualquer ponto da borda escolhida", "أشر إلى أي موضع على الحافة المختارة", "将鼠标指针移到所选边缘的任意位置", "選んだ端の好きな位置にポインターを合わせます" },
+            ["Wheel"] = new[] { "Mausrad", "Rueda", "Molette", "Rotellina", "Roda", "العجلة", "滚轮", "ホイール" },
+            ["Click"] = new[] { "Klick", "Clic", "Clic", "Clic", "Clique", "نقرة", "单击", "クリック" },
+            ["No sound"] = new[] { "Kein Ton", "Sin sonido", "Sans son", "Senza audio", "Sem som", "بدون صوت", "静音", "音なし" },
+            ["Right click"] = new[] { "Rechtsklick", "Clic derecho", "Clic droit", "Clic destro", "Clique direito", "نقرة يمنى", "右键单击", "右クリック" },
+            ["Middle click"] = new[] { "Mittelklick", "Clic central", "Clic central", "Clic centrale", "Clique do meio", "نقرة بالعجلة", "中键单击", "中クリック" },
+            ["Only this one"] = new[] { "Nur diese App", "Solo esta", "Seulement celle-ci", "Solo questa", "Só este", "هذا فقط", "仅此应用", "これだけ" },
+            ["Continue"] = new[] { "Weiter", "Continuar", "Continuer", "Continua", "Continuar", "متابعة", "继续", "続ける" },
+            ["Done"] = new[] { "Fertig", "Listo", "Terminé", "Fine", "Concluir", "تم", "完成", "完了" },
+            ["Voices in Discord"] = new[] { "Stimmen in Discord", "Voces en Discord", "Voix dans Discord", "Voci in Discord", "Vozes no Discord", "الأصوات في Discord", "Discord 中的语音", "Discord の音声" },
+            ["In the voice channel"] = new[] { "Im Sprachkanal", "En el canal de voz", "Dans le salon vocal", "Nel canale vocale", "No canal de voz", "في القناة الصوتية", "语音频道中", "ボイスチャンネル" },
+            ["Sound plays here"] = new[] { "Ton läuft hierüber", "El sonido sale por aquí", "Le son sort ici", "L’audio esce da qui", "O som sai por aqui", "الصوت يخرج من هنا", "声音从此处播放", "音声はここから出ます" },
+            ["Main microphone"] = new[] { "Hauptmikrofon", "Micrófono principal", "Micro principal", "Microfono principale", "Microfone principal", "الميكروفون الرئيسي", "主麦克风", "メインのマイク" },
+            ["Test notification"] = new[] { "Testbenachrichtigung", "Notificación de prueba", "Notification de test", "Notifica di prova", "Notificação de teste", "إشعار تجريبي", "测试通知", "テスト通知" },
+            ["Notifications"] = new[] { "Mitteilungen", "Notificaciones", "Notifications", "Notifiche", "Notificações", "الإشعارات", "通知", "通知" },
+            ["Headphones"] = new[] { "Kopfhörer", "Auriculares", "Écouteurs", "Cuffie", "Fones de ouvido", "سماعات الرأس", "耳机", "ヘッドホン" },
+            ["Sound output"] = new[] { "Tonausgabe", "Salida de sonido", "Sortie audio", "Uscita audio", "Saída de som", "إخراج الصوت", "声音输出", "サウンド出力" },
+            ["Default"] = new[] { "Standard", "Sistema", "Par défaut", "Predefinito", "Padrão", "افتراضي", "默认", "既定" },
+            ["Output"] = new[] { "Ausgabe", "Salida", "Sortie", "Uscita", "Saída", "الإخراج", "输出", "出力" },
+            ["Same as Windows"] = new[] { "Wie in Windows", "Igual que Windows", "Comme Windows", "Come in Windows", "Igual ao Windows", "مثل Windows", "与 Windows 相同", "Windows と同じ" },
+            ["Keyboard shortcuts"] = new[] { "Tastenkürzel", "Atajos de teclado", "Raccourcis clavier", "Scorciatoie da tastiera", "Atalhos de teclado", "اختصارات لوحة المفاتيح", "键盘快捷键", "キーボードショートカット" },
+            ["Open the panel"] = new[] { "Panel öffnen", "Abrir el panel", "Ouvrir le panneau", "Apri il pannello", "Abrir o painel", "فتح اللوحة", "打开面板", "パネルを開く" },
+            ["Active window louder"] = new[] { "Aktives Fenster lauter", "Ventana activa: más volumen", "Fenêtre active plus fort", "Finestra attiva più alta", "Janela ativa mais alta", "رفع صوت النافذة النشطة", "活动窗口音量增大", "アクティブなウィンドウを大きく" },
+            ["Active window quieter"] = new[] { "Aktives Fenster leiser", "Ventana activa: menos volumen", "Fenêtre active moins fort", "Finestra attiva più bassa", "Janela ativa mais baixa", "خفض صوت النافذة النشطة", "活动窗口音量减小", "アクティブなウィンドウを小さく" },
+            ["Mute active window"] = new[] { "Aktives Fenster stumm", "Silenciar ventana activa", "Couper la fenêtre active", "Silenzia finestra attiva", "Silenciar janela ativa", "كتم النافذة النشطة", "活动窗口静音", "アクティブなウィンドウをミュート" },
+            ["Next output device"] = new[] { "Nächstes Ausgabegerät", "Siguiente salida de audio", "Sortie audio suivante", "Uscita audio successiva", "Próxima saída de áudio", "جهاز الإخراج التالي", "下一个输出设备", "次の出力デバイス" },
+            ["No microphone"] = new[] { "Kein Mikrofon", "Sin micrófono", "Aucun micro", "Nessun microfono", "Sem microfone", "لا يوجد ميكروفون", "没有麦克风", "マイクがありません" },
+            ["Microphone off"] = new[] { "Mikrofon aus", "Micrófono desactivado", "Micro coupé", "Microfono spento", "Microfone desligado", "الميكروفون متوقف", "麦克风已关闭", "マイク オフ" },
+            ["Microphone on"] = new[] { "Mikrofon an", "Micrófono activado", "Micro activé", "Microfono acceso", "Microfone ligado", "الميكروفون يعمل", "麦克风已打开", "マイク オン" },
+            ["This window"] = new[] { "Dieses Fenster", "Esta ventana", "Cette fenêtre", "Questa finestra", "Esta janela", "هذه النافذة", "此窗口", "このウィンドウ" },
+            ["no sound"] = new[] { "kein Ton", "sin sonido", "pas de son", "nessun suono", "sem som", "لا صوت", "无声音", "音声なし" },
+            ["muted"] = new[] { "stumm", "silenciado", "muet", "muto", "sem som", "مكتوم", "已静音", "ミュート" },
+            ["Couldn’t switch the output"] = new[] { "Ausgabe konnte nicht gewechselt werden", "No se pudo cambiar la salida", "Impossible de changer de sortie", "Impossibile cambiare uscita", "Não foi possível trocar a saída", "تعذّر تبديل المخرج", "无法切换输出", "出力を切り替えられませんでした" },
+            ["No other outputs"] = new[] { "Keine anderen Ausgaben", "No hay otras salidas", "Aucune autre sortie", "Nessun'altra uscita", "Nenhuma outra saída", "لا توجد مخارج أخرى", "没有其他输出", "ほかの出力はありません" },
+            ["Press keys"] = new[] { "Tasten drücken", "Pulsa las teclas", "Appuyez sur les touches", "Premi i tasti", "Pressione as teclas", "اضغط المفاتيح", "按下按键", "キーを押してください" },
+            ["None"] = new[] { "Keine", "Ninguno", "Aucun", "Nessuno", "Nenhum", "لا شيء", "无", "なし" },
+            ["Click a row and press the keys. Esc cancels, Backspace turns it off. “Taken” means that another program holds the keys."] = new[]
+            {
+                "Klicken Sie auf eine Zeile und drücken Sie die Tasten. Esc bricht ab, Rücktaste schaltet aus. „Belegt“: Ein anderes Programm nutzt die Tasten.",
+                "Haz clic en una fila y pulsa las teclas. Esc cancela, Retroceso lo desactiva. «Ocupado»: otro programa usa esas teclas.",
+                "Cliquez sur une ligne et appuyez sur les touches. Échap annule, Retour arrière désactive. « Occupé » : un autre programme utilise ces touches.",
+                "Fai clic su una riga e premi i tasti. Esc annulla, Backspace disattiva. «Occupato»: un altro programma usa quei tasti.",
+                "Clique numa linha e pressione as teclas. Esc cancela, Backspace desativa. “Em uso”: outro programa usa essas teclas.",
+                "انقر على صف واضغط المفاتيح. Esc للإلغاء، وBackspace للإيقاف. «محجوز» يعني أن برنامجًا آخر يستخدم المفاتيح.",
+                "点击一行并按下按键。Esc 取消，Backspace 关闭。“已占用”表示其他程序正在使用该按键。",
+                "行をクリックしてキーを押します。Esc でキャンセル、Backspace でオフ。「使用中」は別のプログラムが使っているキーです。",
+            },
+            [" — taken"] = new[] { " — belegt", " — ocupado", " — occupé", " — occupato", " — em uso", " — محجوز", " — 已占用", " — 使用中" },
+
+            // updates
+            ["Update available"] = new[] { "Update verfügbar", "Actualización disponible", "Mise à jour disponible", "Aggiornamento disponibile", "Atualização disponível", "يتوفر تحديث", "有可用更新", "アップデートがあります" },
+            ["Update available, {0} MB"] = new[] { "Update verfügbar, {0} MB", "Actualización disponible, {0} MB", "Mise à jour disponible, {0} Mo", "Aggiornamento disponibile, {0} MB", "Atualização disponível, {0} MB", "يتوفر تحديث، {0} م.ب", "有可用更新，{0} MB", "アップデートがあります、{0} MB" },
+            ["Updated"] = new[] { "Aktualisiert", "Actualizado", "Mis à jour", "Aggiornato", "Atualizado", "تم التحديث", "已更新", "更新しました" },
+            ["Update"] = new[] { "Aktualisieren", "Actualizar", "Mettre à jour", "Aggiorna", "Atualizar", "تحديث", "更新", "更新" },
+            ["Try again"] = new[] { "Wiederholen", "Reintentar", "Réessayer", "Riprova", "Tentar de novo", "إعادة المحاولة", "重试", "再試行" },
+            ["Downloading, {0} of {1} MB"] = new[] { "Lädt, {0} von {1} MB", "Descargando, {0} de {1} MB", "Téléchargement, {0} sur {1} Mo", "Download, {0} di {1} MB", "Baixando, {0} de {1} MB", "جارٍ التنزيل، {0} من {1} م.ب", "正在下载，{0} / {1} MB", "ダウンロード中、{0} / {1} MB" },
+            ["Installing, Hubby will restart now"] = new[] { "Wird installiert, Hubby startet gleich neu", "Instalando, Hubby se reiniciará ahora", "Installation, Hubby va redémarrer", "Installazione, Hubby si riavvierà ora", "Instalando, o Hubby vai reiniciar agora", "جارٍ التثبيت، سيُعاد تشغيل Hubby الآن", "正在安装，Hubby 即将重启", "インストール中、Hubby はまもなく再起動します" },
+            ["Download failed. Check your connection"] = new[] { "Nicht geladen. Verbindung prüfen", "No se descargó. Revisa la conexión", "Échec. Vérifiez votre connexion", "Non scaricato. Controlla la connessione", "Não baixou. Verifique a conexão", "فشل التنزيل. تحقق من الاتصال", "下载失败。请检查网络连接", "失敗しました。接続を確認してください" },
+            ["Couldn’t install it"] = new[] { "Installation fehlgeschlagen", "No se pudo instalar", "Échec de l’installation", "Installazione non riuscita", "Não foi possível instalar", "تعذّر التثبيت", "安装失败", "インストールできませんでした" },
+            ["Check for updates"] = new[] { "Nach Updates suchen", "Buscar actualizaciones", "Rechercher les mises à jour", "Cerca aggiornamenti", "Buscar atualizações", "البحث عن تحديثات", "检查更新", "アップデートを確認" },
+            ["Version {0}"] = new[] { "Version {0}", "Versión {0}", "Version {0}", "Versione {0}", "Versão {0}", "الإصدار {0}", "版本 {0}", "バージョン {0}" },
+        };
+    }
+}
