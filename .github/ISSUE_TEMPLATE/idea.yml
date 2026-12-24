@@ -1,0 +1,9 @@
+name: Идея · Idea
+description: Чего не хватает в Hubby · What Hubby is missing
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Что хотелось бы добавить? · What would you like to see?
+    validations:
+      required: true
