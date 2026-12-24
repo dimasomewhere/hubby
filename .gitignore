@@ -1,0 +1,27 @@
+# Build output
+bin/
+obj/
+*.user
+.vs/
+
+# Secrets, personal settings and logs: never in the repository
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+*.p12
+settings.json
+settings-*.json
+update.json
+*.log
+
+# Only fonts that may be passed on (fonts/OFL.txt)
+*.otf
+*.ttf
+*.woff
+*.woff2
+!fonts/Geist-*.ttf
+
+# Python
+__pycache__/
