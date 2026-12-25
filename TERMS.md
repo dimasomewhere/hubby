@@ -1,18 +1,20 @@
-# Условия использования Hubby
+# Hubby terms of use
 
-Обновлено 24 декабря 2026
+[Русский](TERMS.ru.md)
 
-Это простое описание того, как можно пользоваться Hubby.
+Updated 24 December 2026
 
-1. **Что это.** Hubby управляет звуком в Windows: громкостью приложений, плеером, устройствами и голосами в Discord. Ещё он может включать и выключать VPN через INCY или Happ.
-2. **Как пользоваться.** Пользуйтесь Hubby свободно для себя и на работе. Код открыт по лицензии [GPL-3.0](LICENSE): она разрешает менять и распространять Hubby, если код изменённых копий тоже открыт. Название и логотип Hubby в неё не входят, свою копию назовите иначе. Если эти условия расходятся с GPL-3.0, для кода действует GPL-3.0.
-3. **VPN.** Hubby не предоставляет VPN и серверы, он только управляет программой, которую вы установили сами. За выбор VPN и соблюдение законов вашей страны отвечаете вы. Чтобы сменить сервер, Hubby меняет выбор в настройках INCY и перезапускает её. VPN ненадолго отключается, и интернет в это время может работать без него.
-4. **Чужие программы.** Discord, Spotify, INCY, Happ и другие программы принадлежат своим владельцам, и у них свои правила. Hubby с ними не связан. Если они что-то изменят, часть функций может перестать работать.
-5. **Обновления.** Hubby сообщает о новой версии, но ставит её только после того, как вы нажмёте «Обновить».
-6. **Ответственность.** Hubby предоставляется «как есть»: мы стараемся, чтобы всё работало, но не обещаем, что ошибок не будет. Насколько это разрешает закон, мы не отвечаем за убытки из-за его использования.
+This is a plain description of how you can use Hubby.
 
-## Изменения и вопросы
+1. **What it is.** Hubby controls sound in Windows: the volume of apps, the player, devices and voices in Discord. It can also turn a VPN on and off through INCY or Happ.
+2. **How you can use it.** Use Hubby freely, for yourself and at work. The code is open under [GPL-3.0](LICENSE): it lets you change and distribute Hubby as long as the code of modified copies is open too. The Hubby name and logo are not included, so give your copy another name. If these terms differ from GPL-3.0, GPL-3.0 applies to the code.
+3. **VPN.** Hubby does not provide a VPN or servers, it only controls a program you installed yourself. You are responsible for your choice of VPN and for following the laws of your country. To switch servers, Hubby changes the selection in the INCY settings and restarts INCY. The VPN disconnects for a short time, and your internet connection may work without it meanwhile.
+4. **Other programs.** Discord, Spotify, INCY, Happ and other programs belong to their owners and have their own rules. Hubby is not affiliated with them. If they change something, some features may stop working.
+5. **Updates.** Hubby tells you about a new version but installs it only after you click "Update".
+6. **Liability.** Hubby is provided "as is": we try to make everything work, but we do not promise that there will be no errors. As far as the law allows, we are not liable for losses caused by using it.
 
-Если условия изменятся, мы обновим этот текст и дату. Нашли ошибку или есть вопрос? Напишите в [Issues](https://github.com/dimasomewhere/hubby/issues) или на почту [dimaxwide@gmail.com](mailto:dimaxwide@gmail.com).
+## Changes and questions
 
-[Политика конфиденциальности](PRIVACY.md)
+If the terms change, we will update this text and the date. Found a mistake or have a question? Write in [Issues](https://github.com/dimasomewhere/hubby/issues) or email [dimaxwide@gmail.com](mailto:dimaxwide@gmail.com).
+
+[Privacy policy](PRIVACY.md)
