@@ -20,7 +20,7 @@ $root = Split-Path $PSScriptRoot
 $version = ([xml](Get-Content "$root\EdgeMixer.csproj")).Project.PropertyGroup.Version
 $work = Join-Path ([IO.Path]::GetTempPath()) ("hubby-setup-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory "$work\src" | Out-Null
-Copy-Item "$root\*.cs", "$root\EdgeMixer.csproj", "$root\app.manifest", "$root\app.ico", "$root\fonts" "$work\src" -Recurse
+Copy-Item "$root\src", "$root\EdgeMixer.csproj", "$root\fonts" "$work\src" -Recurse
 & $Dotnet publish "$work\src\EdgeMixer.csproj" -c Release -r win-x64 --self-contained true -p:DebugType=none -p:SatelliteResourceLanguages=en -o "$work\out" --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
 # the licences of what goes along: .NET, its desktop part and NAudio ask for it, Geist brings its own (fonts\OFL.txt)
