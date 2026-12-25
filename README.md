@@ -2,121 +2,121 @@
   <img src="docs/images/animated/hero.webp" alt="Hubby" width="100%">
 </p>
 
-<p align="center"><b>Компактный хаб для твоих приложений и устройств</b></p>
+<p align="center"><b>A compact hub for your apps and devices</b></p>
 
 <p align="center">
-  <a href="https://github.com/dimasomewhere/hubby/releases/latest"><b>Скачать для Windows</b></a>
+  <a href="https://github.com/dimasomewhere/hubby/releases/latest"><b>Download for Windows</b></a>
   &nbsp;·&nbsp;
-  <a href="CHANGELOG.md">Что нового</a>
+  <a href="CHANGELOG.md">What's new</a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/dimasomewhere/hubby/issues">Сообщить о проблеме</a>
+  <a href="https://github.com/dimasomewhere/hubby/issues">Report a problem</a>
   &nbsp;·&nbsp;
-  <a href="README.en.md">English</a>
+  <a href="README.ru.md">Русский</a>
 </p>
 
-Hubby живёт у края экрана. В покое видна только узкая ручка. Наведите на неё мышь, и она раскроется в колонку с громкостью каждого приложения, плеером, голосами в Discord, VPN и устройствами.
+Hubby lives at the edge of your screen. At rest you only see a thin handle. Point at it and it opens into a column with the volume of every app, a player, Discord voices, VPN and your devices.
 
-## Что умеет
+## What it does
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/animated/rings.webp" alt="Громкость каждого приложения" width="100%">
-      <h3>Громкость каждого приложения</h3>
-      <p>Меняется колесом мыши: по 1 %, с Shift по 5 %. Средняя кнопка включает «Соло»: слышно только одно приложение.</p>
+      <img src="docs/images/animated/rings.webp" alt="A volume for every app" width="100%">
+      <h3>A volume for every app</h3>
+      <p>The mouse wheel changes it by 1%, or by 5% with Shift. A middle click turns on Solo: only one app stays audible.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/animated/mixer-ru.webp" alt="Микшер" width="100%">
-      <h3>Микшер</h3>
-      <p>Все приложения и микрофон в одном окне. Каждому приложению можно выбрать свой выход звука.</p>
+      <img src="docs/images/animated/mixer-en.webp" alt="Mixer" width="100%">
+      <h3>Mixer</h3>
+      <p>All apps and the microphone in one window. Each app can have its own output device.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/animated/discord-ru.webp" alt="Голоса в Discord" width="100%">
-      <h3>Голоса в Discord</h3>
-      <p>Своя громкость у каждого участника голосового канала. Пока работает только у приглашённых тестеров.</p>
+      <img src="docs/images/animated/discord-en.webp" alt="Voices in Discord" width="100%">
+      <h3>Voices in Discord</h3>
+      <p>A separate volume for everyone in your voice channel. For now it works only for invited testers.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/animated/vpn-ru.webp" alt="VPN" width="100%">
+      <img src="docs/images/animated/vpn-en.webp" alt="VPN" width="100%">
       <h3>VPN</h3>
-      <p>Включение INCY и Happ прямо из колонки, выбор сервера INCY с задержкой. Кнопка появляется, если одна из этих программ установлена.</p>
+      <p>Turn INCY and Happ on and off from the column and pick an INCY server by its latency. The button appears if one of them is installed.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/animated/player.webp" alt="Плеер" width="100%">
-      <h3>Плеер</h3>
-      <p>Название, обложка, пауза и перемотка для того, что играет. Фон подстраивается под цвета обложки.</p>
+      <img src="docs/images/animated/player.webp" alt="Player" width="100%">
+      <h3>Player</h3>
+      <p>Title, cover, pause and skip for whatever is playing. The background follows the colours of the cover.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/images/animated/devices-ru.webp" alt="Устройства" width="100%">
-      <h3>Устройства</h3>
-      <p>Заряд мышей, клавиатур, наушников и геймпадов. Hubby знает более 500 моделей, но поддержаны не все.</p>
+      <img src="docs/images/animated/devices-en.webp" alt="Devices" width="100%">
+      <h3>Devices</h3>
+      <p>Battery level of mice, keyboards, headphones and gamepads. Hubby knows over 500 models, though not every one is supported.</p>
     </td>
   </tr>
 </table>
 
-Ещё у Hubby есть:
+Hubby also has:
 
-- сообщения о подключении и отключении устройств и о низком заряде
-- стеклянная, тёмная и светлая темы
-- левый или правый край экрана, несколько мониторов
-- десять языков: русский, английский, немецкий, испанский, французский, итальянский, португальский, арабский, китайский и японский
+- notices when a device connects, disconnects or runs low
+- glass, dark and light themes
+- left or right edge of the screen, multiple monitors
+- ten languages: Russian, English, German, Spanish, French, Italian, Portuguese, Arabic, Chinese and Japanese
 
-## Как это выглядит на экране
-
-<p align="center">
-  <img src="docs/images/mixer-ru.png" alt="Микшер со всеми приложениями" width="31%">
-  &nbsp;
-  <img src="docs/images/player-ru.png" alt="Плеер в колонке Hubby" width="31%">
-  &nbsp;
-  <img src="docs/images/discord-ru.png" alt="Громкость участников голосового канала Discord" width="31%">
-</p>
-
-## Установка
-
-1. Откройте [последний выпуск](https://github.com/dimasomewhere/hubby/releases/latest) и скачайте файл `Hubby-…-x64-setup.exe`.
-2. Запустите его. Права администратора не нужны.
-
-У установщика пока нет цифровой подписи, поэтому Windows может показать предупреждение. Скачивайте Hubby только с этой страницы.
-
-**Нужно:** Windows 10 версии 2004 или новее, 64-разрядная.
-
-## Ваши данные
-
-Hubby не собирает данные: нет регистрации, рекламы и статистики. Настройки остаются на вашем компьютере. Подробнее в [политике конфиденциальности](PRIVACY.md).
-
-## Обновления
-
-Начиная с версии 0.1.6.6 Hubby сам сообщает о новой версии. Откройте настройки и нажмите «Обновить»: настройки сохранятся. Проверку можно выключить там же.
-
-Если Hubby старше, скачайте новый установщик и запустите его. Он найдёт старую версию и обновит её.
+## On your screen
 
 <p align="center">
-  <img src="docs/images/settings-ru.png" alt="Настройки Hubby" width="40%">
+  <img src="docs/images/mixer-en.png" alt="The mixer with all apps" width="31%">
+  &nbsp;
+  <img src="docs/images/player-en.png" alt="The player in the Hubby column" width="31%">
+  &nbsp;
+  <img src="docs/images/discord-en.png" alt="Volumes of people in a Discord voice channel" width="31%">
 </p>
 
-## Горячие клавиши
+## Installation
 
-| Клавиши | Действие |
+1. Open the [latest release](https://github.com/dimasomewhere/hubby/releases/latest) and download `Hubby-…-x64-setup.exe`.
+2. Run it. It does not need administrator rights.
+
+The installer is not signed yet, so Windows may show a warning. Download Hubby only from this page.
+
+**Requires** 64-bit Windows 10 version 2004 or later.
+
+## Your data
+
+Hubby collects nothing: no accounts, ads or statistics. Your settings stay on your computer. The [privacy policy](PRIVACY.md) has the details.
+
+## Updates
+
+Since version 0.1.6.6 Hubby tells you about new versions itself. Open its settings and click Update: your settings are kept. You can turn the check off there too.
+
+On an older version, download the new installer and run it. It finds the old version and updates it.
+
+<p align="center">
+  <img src="docs/images/settings-en.png" alt="Hubby settings" width="40%">
+</p>
+
+## Keyboard shortcuts
+
+| Keys | Action |
 |---|---|
-| `Win` `Alt` `V` | Открыть панель |
-| `Win` `Alt` `N` | Включить или выключить микрофон |
-| `Win` `Alt` `PageUp` / `PageDown` | Громче или тише активное окно |
-| `Win` `Alt` `End` | Включить или выключить звук активного окна |
-| `Win` `Alt` `O` | Следующий выход звука |
+| `Win` `Alt` `V` | Open the panel |
+| `Win` `Alt` `N` | Turn the microphone on or off |
+| `Win` `Alt` `PageUp` / `PageDown` | Active window louder or quieter |
+| `Win` `Alt` `End` | Mute or unmute the active window |
+| `Win` `Alt` `O` | Next output device |
 
-Все сочетания можно поменять в настройках.
+You can change every shortcut in the settings.
 
-## Вопросы и ошибки
+## Questions and bugs
 
-Напишите в [Issues](https://github.com/dimasomewhere/hubby/issues): что произошло, какая версия Hubby и какая Windows.
+Open an [issue](https://github.com/dimasomewhere/hubby/issues): what happened, your Hubby version and your Windows version.
 
-## Исходный код
+## Source code
 
-Hubby открыт по лицензии [GPL-3.0](LICENSE). Код можно изучать, менять и распространять. Если распространяете изменённую копию, её код тоже должен быть открыт под GPL-3.0.
-Чужие части и их лицензии перечислены в [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-Название и логотип Hubby под лицензию не попадают: свою копию назовите иначе.
+Hubby is open source under [GPL-3.0](LICENSE). You can study, change and share the code. If you distribute a modified copy, its code must be open under GPL-3.0 too.
+Third-party parts and their licences are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+The Hubby name and logo are not covered by the licence: give your copy another name.
 
-[Условия использования](TERMS.md) · [Политика конфиденциальности](PRIVACY.md)
+[Terms of use](TERMS.md) · [Privacy policy](PRIVACY.md)
