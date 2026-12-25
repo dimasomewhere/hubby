@@ -45,7 +45,7 @@ DisableDirPage=no
 AppMutex={code:HeldBy}
 #endif
 ShowLanguageDialog=auto
-SetupIconFile=..\app.ico
+SetupIconFile=..\src\App\app.ico
 WizardSmallImageFile=hubby.png
 UninstallDisplayIcon={app}\{#Exe}
 UninstallDisplayName={#Name}
