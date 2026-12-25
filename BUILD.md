@@ -49,8 +49,8 @@ Hubby распространяется по [GPL-3.0](LICENSE): вместе с�
 
 | Что | Где | Зачем |
 |---|---|---|
-| ID приложения Discord | [`DiscordVoice.cs`, строка 30](DiscordVoice.cs#L30), `ClientId` | иначе ваша сборка представится в Discord как Hubby |
-| Адрес обновлений | [`Updates.cs`, строка 34](Updates.cs#L34), `Repository` | иначе ваша сборка предложит обновиться до официального Hubby |
+| ID приложения Discord | [`DiscordVoice.cs`, строка 30](src/Discord/DiscordVoice.cs#L30), `ClientId` | иначе ваша сборка представится в Discord как Hubby |
+| Адрес обновлений | [`Updates.cs`, строка 34](src/App/Updates.cs#L34), `Repository` | иначе ваша сборка предложит обновиться до официального Hubby |
 
 Своё приложение создаётся на [странице разработчиков Discord](https://discord.com/developers/applications). Адрес переадресации (Redirect): `http://localhost`.
 Client Secret не нужен. Пока Discord не одобрил приложение, голоса доступны только его владельцу и приглашённым тестерам.
@@ -81,7 +81,7 @@ Your build uses the same settings folder as an installed Hubby, `%APPDATA%\EdgeM
 
 **If you pass your build on**, the [GPL-3.0](LICENSE) asks you to offer its source code under the same licence. Please also use your own values for:
 
-- the Discord application ID: [`DiscordVoice.cs`, line 30](DiscordVoice.cs#L30), `ClientId`. Create an application on the [Discord developer page](https://discord.com/developers/applications) with the redirect `http://localhost`. No Client Secret is needed. Until Discord approves it, voices work only for its owner and invited testers;
-- the update address: [`Updates.cs`, line 34](Updates.cs#L34), `Repository`. Otherwise your build will offer to update to the official Hubby.
+- the Discord application ID: [`DiscordVoice.cs`, line 30](src/Discord/DiscordVoice.cs#L30), `ClientId`. Create an application on the [Discord developer page](https://discord.com/developers/applications) with the redirect `http://localhost`. No Client Secret is needed. Until Discord approves it, voices work only for its owner and invited testers;
+- the update address: [`Updates.cs`, line 34](src/App/Updates.cs#L34), `Repository`. Otherwise your build will offer to update to the official Hubby.
 
 The licence of Hubby, third-party parts and their licences: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
