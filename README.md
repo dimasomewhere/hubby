@@ -14,8 +14,6 @@
 <p align="center"><b>A compact hub for your apps and devices</b></p>
 
 <p align="center">
-  <a href="https://github.com/dimasomewhere/hubby/releases/latest"><b>Download for Windows</b></a>
-  &nbsp;·&nbsp;
   <a href="CHANGELOG.md">What's new</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/dimasomewhere/hubby/issues">Report a problem</a>
