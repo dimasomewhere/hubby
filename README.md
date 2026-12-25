@@ -2,6 +2,15 @@
   <img src="docs/images/animated/hero.webp" alt="Hubby" width="100%">
 </p>
 
+<div align="center">
+  
+[![Download](https://img.shields.io/github/v/release/dimasomewhere/hubby?label=Download&color=2ea44f&style=flat)](https://github.com/dimasomewhere/hubby/releases/latest)&nbsp;
+![Windows only](https://img.shields.io/badge/platform-Windows-0078D4?style=flat&logo=windows&logoColor=white)&nbsp;
+[![License](https://img.shields.io/github/license/dimasomewhere/hubby?style=flat)](https://github.com/dimasomewhere/hubby/blob/main/LICENSE)&nbsp;
+[![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-DB61A2?style=flat)](https://github.com/sponsors/dimasomewhere)
+
+</div>
+
 <p align="center"><b>A compact hub for your apps and devices</b></p>
 
 <p align="center">
