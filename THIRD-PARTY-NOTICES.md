@@ -40,11 +40,11 @@ The installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php), whi
 
 Откуда известны запросы заряда по HID и на какие проекты ссылается BatteryTray, написано в [docs/hid-charge.md](docs/hid-charge.md).
 Протокол мышей и клавиатур Razer описан в проекте [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0); его код сюда не включён.
-Таблица «напряжение и заряд» для Logitech (13 точек, `HidModelsBrands.cs`) совпадает с таблицей [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0 или новее).
+Таблица «напряжение и заряд» для Logitech (13 точек, `src/Devices/Models/HidModelsBrands.cs`) совпадает с таблицей [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0 или новее).
 
 The sources of the HID battery requests, and the projects BatteryTray refers to, are listed in [docs/hid-charge.md](docs/hid-charge.md) (in Russian).
 The protocol of Razer mice and keyboards is documented by [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0); none of its code is included.
-The voltage table for Logitech devices (13 points, `HidModelsBrands.cs`) is the same as that of [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0 or later).
+The voltage table for Logitech devices (13 points, `src/Devices/Models/HidModelsBrands.cs`) is the same as that of [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0 or later).
 
 ## Названия и логотипы · Names and logos
 
