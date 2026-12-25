@@ -1,25 +1,27 @@
-# Политика конфиденциальности Hubby
+# Hubby privacy policy
 
-Обновлено 24 декабря 2026
+[Русский](PRIVACY.ru.md)
 
-**Коротко: мы не собираем ваши данные.** В Hubby нет регистрации, рекламы и сбора статистики, а своего сервера у нас нет.
+Updated 24 December 2026
 
-**Что хранится на вашем компьютере.** Настройки, в том числе списки закреплённых и скрытых приложений и номера микрофонов, которые выключил Hubby, сведения об обновлениях и журнал. Они лежат в папке `%APPDATA%\EdgeMixer` и сами никуда не отправляются. При удалении Hubby папка остаётся. Чтобы стереть данные, закройте Hubby и удалите её.
+**In short: we do not collect your data.** Hubby has no accounts, ads or statistics, and we do not run a server of our own.
 
-**Что бывает в журнале.** Ошибки, а также названия и громкость микрофонов, названия и номера устройств и их ответы о заряде. В названии микрофона или в пути к файлу может быть имя, которое вы дали сами. Песни, имена людей из Discord и адреса серверов VPN Hubby туда намеренно не пишет. Журнал остаётся на вашем компьютере, а когда он превышает 256 КБ, начинается заново. Если отправляете его нам, сначала просмотрите.
+**What is stored on your computer.** Settings, including the lists of pinned and hidden apps and the IDs of microphones that Hubby muted, information about updates, and a log. They are in the `%APPDATA%\EdgeMixer` folder and are never sent anywhere on their own. The folder stays when you uninstall Hubby. To erase the data, close Hubby and delete the folder.
 
-**Что Hubby видит, пока работает.** Какие приложения издают звук, какая песня играет, какие устройства подключены и какой у них заряд. Это нужно, чтобы показать всё на экране. Звук и микрофон Hubby не записывает.
+**What the log can contain.** Errors, as well as the names and volume of microphones, the names and IDs of devices and their replies about battery level. A microphone name or a file path may include a name you gave it yourself. Hubby deliberately does not write songs, names of people from Discord or VPN server addresses there. The log stays on your computer and starts over once it exceeds 256 KB. If you send it to us, look through it first.
 
-**Когда Hubby выходит в интернет:**
+**What Hubby sees while it runs.** Which apps are making sound, which song is playing, which devices are connected and their battery level. It needs this to show everything on the screen. Hubby does not record sound or the microphone.
 
-- **GitHub.** Проверяет и скачивает обновления. Проверку можно отключить в настройках: «Проверять обновления».
-- **Discord.** Только если вы включили «Голоса в Discord» и дали разрешение. Hubby видит имена участников вашего голосового канала и их громкость, но не слушает разговоры, не читает сообщения и не узнаёт ваш пароль. Имена и ключ доступа на диск не записываются.
-- **Серверы VPN.** Если вы пользуетесь INCY, Hubby читает её список серверов на вашем компьютере и проверяет время их ответа. Адреса и ключи серверов он не показывает и не сохраняет у себя. Когда вы выбираете сервер, Hubby меняет этот выбор в настройках INCY.
+**When Hubby goes online:**
 
-GitHub, Discord и серверы VPN при этом видят ваш IP-адрес, как при любом подключении. Что они делают с данными, описано в их собственных правилах.
+- **GitHub.** Checks for updates and downloads them. You can turn the check off in the settings: "Check for updates".
+- **Discord.** Only if you turned on "Voices in Discord" and gave permission. Hubby sees the names of the people in your voice channel and their volume, but it does not listen to conversations, read messages or learn your password. The names and the access key are not written to disk.
+- **VPN servers.** If you use INCY, Hubby reads its list of servers on your computer and checks their response time. It does not show the addresses and keys of the servers or keep them. When you pick a server, Hubby changes that selection in the INCY settings.
 
-## Изменения и вопросы
+GitHub, Discord and the VPN servers see your IP address when this happens, as with any connection. Their own rules describe what they do with the data.
 
-Если политика изменится, мы обновим этот текст и дату. Нашли ошибку или есть вопрос? Напишите в [Issues](https://github.com/dimasomewhere/hubby/issues) или на почту [dimaxwide@gmail.com](mailto:dimaxwide@gmail.com).
+## Changes and questions
 
-[Условия использования](TERMS.md)
+If the policy changes, we will update this text and the date. Found a mistake or have a question? Write in [Issues](https://github.com/dimasomewhere/hubby/issues) or email [dimaxwide@gmail.com](mailto:dimaxwide@gmail.com).
+
+[Terms of use](TERMS.md)
