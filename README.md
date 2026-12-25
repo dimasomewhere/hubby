@@ -30,36 +30,36 @@ Hubby lives at the edge of your screen. At rest you only see a thin handle. Poin
     <td width="50%" valign="top">
       <img src="docs/images/animated/rings.webp" alt="A volume for every app" width="100%">
       <h3>A volume for every app</h3>
-      <p>The mouse wheel changes it by 1%, or by 5% with Shift. A middle click turns on Solo: only one app stays audible.</p>
+      <p>The mouse wheel changes it by 1%, or by 5% with Shift. A left click toggles mute. A middle click turns on Solo: only one app stays audible</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/animated/mixer-en.webp" alt="Mixer" width="100%">
       <h3>Mixer</h3>
-      <p>All apps and the microphone in one window. Each app can have its own output device.</p>
+      <p>All apps and the microphone in one window. Each app can have its own output device</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="docs/images/animated/discord-en.webp" alt="Voices in Discord" width="100%">
       <h3>Voices in Discord</h3>
-      <p>A separate volume for everyone in your voice channel. For now it works only for invited testers.</p>
+      <p>A separate volume for everyone in your voice channel. To get started, authorize the app in the Discord window that opens automatically</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/animated/vpn-en.webp" alt="VPN" width="100%">
       <h3>VPN</h3>
-      <p>Turn INCY and Happ on and off from the column and pick an INCY server by its latency. The button appears if one of them is installed.</p>
+      <p>Turn INCY and Happ on and off from the column and pick an INCY server by its latency. The button appears if one of them is installed</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="docs/images/animated/player.webp" alt="Player" width="100%">
       <h3>Player</h3>
-      <p>Title, cover, pause and skip for whatever is playing. The background follows the colours of the cover.</p>
+      <p>Title, cover, pause and skip for whatever is playing. The background follows the colours of the cover</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/animated/devices-en.webp" alt="Devices" width="100%">
       <h3>Devices</h3>
-      <p>Battery level of mice, keyboards, headphones and gamepads. Hubby knows over 500 models, though not every one is supported.</p>
+      <p>Battery level of mice, keyboards, headphones and gamepads. Hubby knows over 500 models, though not every one is supported</p>
     </td>
   </tr>
 </table>
