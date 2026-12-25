@@ -11,8 +11,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>EdgeMixer</AssemblyName>
     <RootNamespace>EdgeMixer</RootNamespace>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>src\App\app.manifest</ApplicationManifest>
+    <ApplicationIcon>src\App\app.ico</ApplicationIcon>
     <Version>0.1.8</Version>
     <Product>Hubby</Product>
     <!-- the name in Task Manager and in the list of startup apps -->
@@ -20,7 +20,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
+    <EmbeddedResource Include="src\App\app.ico" LogicalName="app.ico" />
     <Resource Include="fonts\*.ttf" />
     <!-- the licence goes with the font -->
     <None Include="fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" />
