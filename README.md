@@ -5,8 +5,8 @@
 <div align="center">
   
 [![Download](https://img.shields.io/github/v/release/dimasomewhere/hubby?label=Download&color=2ea44f&style=flat)](https://github.com/dimasomewhere/hubby/releases/latest)&nbsp;
-![Windows only](https://img.shields.io/badge/platform-Windows-0078D4?style=flat&logo=windows&logoColor=white)&nbsp;
-[![License](https://img.shields.io/github/license/dimasomewhere/hubby?style=flat)](https://github.com/dimasomewhere/hubby/blob/main/LICENSE)&nbsp;
+![Windows only](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=flat)&nbsp;
+[![License](https://img.shields.io/github/license/dimasomewhere/hubby?style=flat&label=)](https://github.com/dimasomewhere/hubby/blob/main/LICENSE)&nbsp;
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-DB61A2?style=flat)](https://github.com/sponsors/dimasomewhere)
 
 </div>
