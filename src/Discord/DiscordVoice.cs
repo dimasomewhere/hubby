@@ -43,7 +43,7 @@ namespace EdgeMixer
         internal TimeSpan Person = TimeSpan.FromSeconds(1);
 
         readonly object _gate = new object();
-        readonly Dictionary<string, double> _wanted = new Dictionary<string, double>();   // volumes Discord has not confirmed yet
+        readonly Dictionary<string, (double Volume, bool Mute)> _wanted = new Dictionary<string, (double, bool)>();   // what Discord has not confirmed yet
         bool _sending;
         IReadOnlyList<VoicePerson> _people = Array.Empty<VoicePerson>();
         CancellationTokenSource _stop;
@@ -86,15 +86,24 @@ namespace EdgeMixer
 
         public void Dispose() => Stop();
 
-        /// <summary>Sets how loud the user hears someone. May be called for every pixel of a drag: only the latest value is sent.</summary>
+        /// <summary>Sets how loud the user hears someone, and turns their sound on if it was off. May be called for every pixel of a drag: only the latest value is sent.</summary>
         public void SetVolume(string id, double volume)
         {
-            volume = Math.Clamp(volume, 0, 200);
+            Want(id, p => p with { Volume = Math.Clamp(volume, 0, 200), Mute = false });
+        }
+
+        /// <summary>Turns someone's sound off for the user alone, or on again as loud as it was. Discord keeps the volume apart
+        /// from it, and both always go out together, so a drag and a click cannot undo one another.</summary>
+        public void SetMute(string id, bool mute) => Want(id, p => p with { Mute = mute });
+
+        void Want(string id, Func<VoicePerson, VoicePerson> change)
+        {
             lock (_gate)
             {
-                if (_people.All(p => p.Id != id)) return;
-                _wanted[id] = volume;
-                _people = _people.Select(p => p.Id == id ? p with { Volume = volume, Mute = false } : p).ToList();
+                if (_people.FirstOrDefault(p => p.Id == id) is not VoicePerson was) return;
+                var now = change(was);
+                _wanted[id] = (now.Volume, now.Mute);
+                _people = _people.Select(p => p.Id == id ? now : p).ToList();
                 if (_sending) return;
                 _sending = true;
             }
@@ -105,7 +114,7 @@ namespace EdgeMixer
         {
             while (true)
             {
-                KeyValuePair<string, double> next;
+                KeyValuePair<string, (double Volume, bool Mute)> next;
                 Link link;
                 lock (_gate)
                 {
@@ -114,9 +123,9 @@ namespace EdgeMixer
                     if (_wanted.Count == 0) { _sending = false; return; }
                     next = _wanted.First();
                 }
-                try { await link.Ask("SET_USER_VOICE_SETTINGS", new { user_id = next.Key, volume = next.Value, mute = false }, Soon).ConfigureAwait(false); }
+                try { await link.Ask("SET_USER_VOICE_SETTINGS", new { user_id = next.Key, volume = next.Value.Volume, mute = next.Value.Mute }, Soon).ConfigureAwait(false); }
                 catch (Exception ex) { Log.Error("Discord.SetVolume", ex); }
-                lock (_gate) if (_wanted.TryGetValue(next.Key, out double now) && now == next.Value) _wanted.Remove(next.Key);
+                lock (_gate) if (_wanted.TryGetValue(next.Key, out var now) && now == next.Value) _wanted.Remove(next.Key);
             }
         }
 
@@ -291,7 +300,7 @@ namespace EdgeMixer
             {
                 if (stop.IsCancellationRequested) return;
                 // while the user drags, Discord still reports the volumes from a moment ago
-                _people = people.Select(p => _wanted.TryGetValue(p.Id, out double v) ? p with { Volume = v, Mute = false } : p)
+                _people = people.Select(p => _wanted.TryGetValue(p.Id, out var v) ? p with { Volume = v.Volume, Mute = v.Mute } : p)
                     .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
             }
             Changed?.Invoke();
