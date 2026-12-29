@@ -11,7 +11,7 @@ from ttfautohint import ttfautohint
 
 here = os.path.dirname(os.path.abspath(__file__))
 UP, DOWN = 952, 241
-for name, weight in (('Regular', 400), ('Bold', 700)):
+for name, weight in (('Regular', 400), ('Medium', 500), ('Bold', 700)):
     font = instantiateVariableFont(TTFont(sys.argv[1]), {'wght': weight})
     table = font['name']
     table.names = [r for r in table.names if r.nameID not in (1, 2, 3, 4, 6, 16, 17, 25)]
