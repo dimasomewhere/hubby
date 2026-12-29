@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -15,6 +16,12 @@ namespace EdgeMixer
     /// <summary>A published version of the program: its installer, how long it is and its SHA-256 as GitHub tells it.</summary>
     public sealed record Release(Version Version, Uri Url, long Size, string Sha256)
     {
+        /// <summary>As GitHub calls it, "v0.1.7"; nothing but a version gets here.</summary>
+        public string Tag { get; init; }
+        /// <summary>The words of the release: what is shown if there is no list of changes.</summary>
+        public string Body { get; init; }
+        /// <summary>Its page. The address is put together here and never taken from an answer.</summary>
+        public string Page => "https://github.com/" + UpdateService.Repository + "/releases/tag/" + Tag;
         /// <summary>"0.1.7", "0.1.7.2": the fourth number only if there is one.</summary>
         public string Name => UpdateService.Short(Version);
         public int Megabytes => UpdateService.Mb(Size);
@@ -26,6 +33,7 @@ namespace EdgeMixer
     /// Asks the public repository of Hubby for a newer version, when the program starts, every four hours, after sleep and when the settings open. Nothing is
     /// downloaded before the user presses "Обновить". The file must have the size and the SHA-256 GitHub gave with the release, or it is
     /// deleted and never started. What was asked and told is kept in update.json beside the settings, not in them.
+    /// The list of changes comes from the same repository at the tag of the release. Without it the update works all the same.
     /// Everything here runs on the UI thread, except the download itself.
     /// </summary>
     public sealed class UpdateService
@@ -43,6 +51,8 @@ namespace EdgeMixer
             public string Told { get; set; }
             /// <summary>The version whose installer was started.</summary>
             public string Installing { get; set; }
+            /// <summary>The version "Позже" was pressed for: the settings no longer open on it.</summary>
+            public string Later { get; set; }
         }
 
         readonly HttpClient _http;
@@ -50,12 +60,18 @@ namespace EdgeMixer
         readonly Version _current;
         Kept _kept = new Kept();
         bool _checking, _on = true;
+        bool _byHand;       // the question that is on its way was asked with the button
+        bool _foundByHand;  // so was the one that found the version
+        DateTime? _handAt;
+        CancellationTokenSource _stop;
 
         /// <summary>Starts the installer; false if it did not start. The checks put their own here.</summary>
         internal Func<string, bool> Launch = Start;
         internal Func<DateTime> Now = () => DateTime.Now;
         /// <summary>How long "Устанавливаю" is seen before the program closes.</summary>
         internal TimeSpan Pause = TimeSpan.FromSeconds(1.5);
+        /// <summary>How long "Проверяю" is seen at least after the button, and how long the button rests then: GitHub answers sixty times an hour.</summary>
+        internal TimeSpan Seen = TimeSpan.FromSeconds(0.6), Rest = TimeSpan.FromSeconds(10);
 
         public UpdateStep Step { get; private set; }
         /// <summary>The newer version, or null.</summary>
@@ -63,6 +79,11 @@ namespace EdgeMixer
         /// <summary>How many bytes have come.</summary>
         public long Loaded { get; private set; }
         public DateTime? Checked => _kept.Checked;
+        public bool Asking => _checking;
+        /// <summary>The last question had no answer.</summary>
+        public bool Failed { get; private set; }
+        /// <summary>The last answer, of this run, knew nothing newer.</summary>
+        public bool UpToDate { get; private set; }
         public string Current => Short(_current);
         /// <summary>This start is the first one after an update.</summary>
         public bool JustUpdated { get; private set; }
@@ -89,7 +110,7 @@ namespace EdgeMixer
             Clean();
         }
 
-        /// <summary>The switch in the settings. Off: nothing is asked and nothing is offered.</summary>
+        /// <summary>The switch in the settings. Off: nothing is asked and nothing is offered but what the button finds.</summary>
         public bool On
         {
             get => _on;
@@ -97,7 +118,7 @@ namespace EdgeMixer
             {
                 if (_on == value) return;
                 _on = value;
-                if (!value && Step is not (UpdateStep.Loading or UpdateStep.Installing)) { Release = null; Go(UpdateStep.None); }
+                if (!value && !_foundByHand && Step is not (UpdateStep.Loading or UpdateStep.Installing)) { Release = null; Go(UpdateStep.None); }
             }
         }
 
@@ -134,12 +155,20 @@ namespace EdgeMixer
             _missed = 0;
         }
 
-        /// <summary>Asks for the latest version. Without a network nothing is shown and nothing changes.</summary>
-        public async Task Check()
+        /// <summary>The button can be pressed: not twice in a row, but also while the switch is off.</summary>
+        public bool CanAsk => !_checking && Step is not (UpdateStep.Loading or UpdateStep.Installing) && Past(_handAt, Rest);
+
+        /// <summary>Asks for the latest version. Without a network nothing is offered and nothing changes.</summary>
+        /// <param name="byHand">Somebody pressed the button.</param>
+        public async Task Check(bool byHand = false)
         {
-            if (!Free) return;
+            if (_checking) { _byHand |= byHand; return; }   // the answer on its way is the one that is wanted
+            if (byHand ? !CanAsk : !Free) return;
+            _byHand = byHand;
             _checking = true;
-            bool answered = false;
+            var since = Stopwatch.StartNew();
+            bool answered = false, broken = false;
+            Changed?.Invoke();
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, Latest);
@@ -152,24 +181,82 @@ namespace EdgeMixer
                     text = await answer.Content.ReadAsStringAsync();
                 }
                 answered = true;
-                if (!_on || Step is UpdateStep.Loading or UpdateStep.Installing) return;   // meanwhile
+                if (!_on && !_byHand || Step is UpdateStep.Loading or UpdateStep.Installing) return;   // meanwhile
                 var found = text == null ? null : Read(text);
                 _kept.Checked = Now();
                 Save();
                 if (found != null && found.Version <= _current) found = null;
-                if (found != null && found.Version == Release?.Version && Step != UpdateStep.None) { Release = found; Changed?.Invoke(); return; }   // what went wrong with it stays on show
+                UpToDate = found == null;
+                _foundByHand = found != null && (_byHand || _foundByHand && found.Version == Release?.Version);
+                if (found != null && found.Version == Release?.Version && Step != UpdateStep.None) { Release = found; return; }   // what went wrong with it stays on show
                 Release = found;
                 Go(found != null ? UpdateStep.Offered : UpdateStep.None);
             }
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException) { }   // no network, no answer: later
-            catch (Exception ex) { Log.Error("Updates.Check", ex); }
+            catch (Exception ex) { broken = true; Log.Error("Updates.Check", ex); }
             finally
             {
+                if (_byHand && since.Elapsed < Seen) await Task.Delay(Seen - since.Elapsed);
                 _checking = false;
                 _asked = Now();
+                if (_byHand) _handAt = _asked;
+                _byHand = false;
+                Failed = !answered || broken;
                 if (answered) { _answered = _asked; _missed = 0; } else _missed++;
+                Changed?.Invoke();
             }
         }
+
+        // ---- what is new ----
+
+        /// <summary>The newer versions and what they brought; null until that is known, empty if it cannot be found out.</summary>
+        public IReadOnlyList<ChangesOf> Changes { get; private set; }
+        (string Tag, bool Russian) _changesFor;
+        bool _changesAsked, _changesOwed;   // the question is on its way; there was no network for it
+        DateTime? _changesAt;
+
+        /// <summary>Asks for the list of changes in the language of the interface, once for each version; without a network again after a minute.</summary>
+        public async Task LookUpChanges(bool russian)
+        {
+            if (Release is not Release r) return;
+            var want = (r.Tag, russian);
+            if (want != _changesFor) Changes = null;
+            else if (_changesAsked || !_changesOwed || !Past(_changesAt, Minute)) return;
+            _changesFor = want;
+            _changesAsked = true;
+            List<ChangesOf> list = null;
+            bool owed = false;
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/contents/{(russian ? "CHANGELOG.ru.md" : "CHANGELOG.md")}?ref={r.Tag}");
+                request.Headers.Accept.ParseAdd("application/vnd.github.raw+json");
+                using var answer = await _http.SendAsync(request);
+                if (answer.StatusCode != HttpStatusCode.NotFound)
+                {
+                    answer.EnsureSuccessStatusCode();
+                    if (answer.RequestMessage?.RequestUri is Uri end && (end.Scheme != Uri.UriSchemeHttps || end.Host != "api.github.com")) throw new InvalidDataException("another host");
+                    string text = await answer.Content.ReadAsStringAsync();
+                    list = Changelog.Read(text, _current, r.Version);
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException) { owed = true; }
+            catch (Exception ex) { Log.Error("Updates.Changes", ex); }
+            if (want != _changesFor) return;   // meanwhile another version or language was asked for
+            if (list == null || list.Count == 0)
+            {
+                try { list = Changelog.ReadBody(r.Body, r.Version); }
+                catch (Exception ex) { list = new List<ChangesOf>(); Log.Error("Updates.Body", ex); }
+            }
+            _changesAsked = false;
+            _changesOwed = owed;
+            _changesAt = Now();
+            Changes = list;
+            Changed?.Invoke();
+        }
+
+        /// <summary>"Позже": the settings open on their first page again, until the next version.</summary>
+        public void Postpone() { if (Release == null) return; _kept.Later = Release.Name; Save(); Changed?.Invoke(); }
+        public bool Postponed => Release != null && _kept.Later == Release.Name;
 
         /// <summary>The version has not been told about yet. Saying so counts once for each version.</summary>
         public bool Untold => Release != null && _kept.Told != Release.Name;
@@ -185,20 +272,26 @@ namespace EdgeMixer
         {
             if (Release is not Release r || Step is UpdateStep.Loading or UpdateStep.Installing) return;
             Loaded = 0;
+            using var stop = _stop = new CancellationTokenSource();
             Go(UpdateStep.Loading);
             string file = Path.Combine(_folder, $"Hubby-{r.Name}-x64-setup.exe");
             try
             {
-                var progress = new Progress<long>(n => { if (Step == UpdateStep.Loading && n > Loaded) { Loaded = n; Changed?.Invoke(); } });
-                await Task.Run(() => Download(r, file, progress));
+                var progress = new Progress<long>(n => { if (_stop == stop && Step == UpdateStep.Loading && n > Loaded) { Loaded = n; Changed?.Invoke(); } });
+                await Task.Run(() => Download(r, file, progress, stop.Token));
+                stop.Token.ThrowIfCancellationRequested();
             }
             catch (Exception ex)
             {
-                if (ex is not (HttpRequestException or OperationCanceledException)) Log.Error("Updates.Download", ex);
+                bool stopped = stop.IsCancellationRequested;
+                if (!stopped && ex is not (HttpRequestException or OperationCanceledException)) Log.Error("Updates.Download", ex);
+                _stop = null;
+                Loaded = 0;
                 Remove(file);
-                Go(UpdateStep.NotLoaded);
+                Go(stopped ? UpdateStep.Offered : UpdateStep.NotLoaded);
                 return;
             }
+            _stop = null;
             _kept.Installing = r.Name;
             Save();
             Go(UpdateStep.Installing);
@@ -218,15 +311,18 @@ namespace EdgeMixer
             Go(same ? UpdateStep.NotInstalled : UpdateStep.NotLoaded);
         }
 
+        /// <summary>"Отменить": what has come is deleted and the version is offered as before.</summary>
+        public void Cancel() { if (Step == UpdateStep.Loading) _stop?.Cancel(); }
+
         void Go(UpdateStep step) { Step = step; Changed?.Invoke(); }
 
         // ------------------------------------------------------------------ the parts
 
-        async Task Download(Release r, string file, IProgress<long> progress)
+        async Task Download(Release r, string file, IProgress<long> progress, CancellationToken stop)
         {
             Directory.CreateDirectory(_folder);
             Remove(file);
-            using var answer = await _http.GetAsync(r.Url, HttpCompletionOption.ResponseHeadersRead);
+            using var answer = await _http.GetAsync(r.Url, HttpCompletionOption.ResponseHeadersRead, stop);
             answer.EnsureSuccessStatusCode();
             if (answer.RequestMessage?.RequestUri is Uri end && end.Scheme != Uri.UriSchemeHttps) throw new InvalidDataException("not HTTPS");   // after the redirects
             await using (var to = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -236,7 +332,8 @@ namespace EdgeMixer
                 long all = 0, told = 0;
                 while (true)
                 {
-                    using var silence = new CancellationTokenSource(Patience);   // a connection that has gone quiet
+                    using var silence = CancellationTokenSource.CreateLinkedTokenSource(stop);
+                    silence.CancelAfter(Patience);   // a connection that has gone quiet
                     int n = await from.ReadAsync(part, silence.Token);
                     if (n == 0) break;
                     if ((all += n) > r.Size) throw new InvalidDataException("longer than announced");
@@ -280,7 +377,7 @@ namespace EdgeMixer
                 var sum = Regex.Match(Text(a, "digest") ?? "", @"^sha256:([0-9a-f]{64})$", RegexOptions.IgnoreCase);
                 if (!sum.Success || !a.TryGetProperty("size", out var s) || !s.TryGetInt64(out long size) || size <= 0 || size > MaxSize) continue;
                 if (!Uri.TryCreate(Text(a, "browser_download_url"), UriKind.Absolute, out var url) || !Ours(url)) continue;
-                return new Release(version, url, size, sum.Groups[1].Value);
+                return new Release(version, url, size, sum.Groups[1].Value) { Tag = Text(root, "tag_name"), Body = Text(root, "body") };
             }
             return null;
         }
