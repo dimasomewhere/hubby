@@ -23,7 +23,7 @@
 
 ### Fixed
 - If an update fails, the previous version is put back
-- Razer mice and keyboards: the battery level no longer disappears when the mouse sleeps or misses a request, and more models are read. Not tested on real devices
+- Razer mice and keyboards: the battery level no longer disappears at once when the mouse sleeps or misses a request, and more models are read. Not tested on real devices
 - A device that was not ready right after you plugged it in now shows its battery level by itself, without restarting Hubby
 - If you pair another device with a Logitech receiver, Hubby shows its name and battery level within about ten minutes
 - A single wrong 0 % reading no longer causes a low battery notification
