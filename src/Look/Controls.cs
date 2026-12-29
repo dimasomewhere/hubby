@@ -47,9 +47,11 @@ namespace EdgeMixer
 
         /// <summary>Geist for every text in the app: it comes with it (see fonts/make.py). Letters it has not (Arabic, Chinese,
         /// Japanese) are taken from the fonts of Windows.</summary>
-        public static readonly FontFamily Text = new FontFamily(new Uri("pack://application:,,,/EdgeMixer;component/"), "./fonts/#Geist, Segoe UI");
+        public static readonly FontFamily Text = new FontFamily(new Uri("pack://application:,,,/Hubby;component/"), "./fonts/#Geist, Segoe UI");
         /// <summary>Names and headings: anything lighter looks like ordinary text on an ordinary screen.</summary>
         public static readonly FontWeight Strong = FontWeights.Bold;
+        /// <summary>Between the text and the names: the names in the mixer and the number in the pill of a slider.</summary>
+        public static readonly FontWeight Medium = FontWeights.Medium;
         public static readonly FontFamily Display = Text;
         public static readonly FontFamily Icons = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
 
@@ -143,13 +145,6 @@ namespace EdgeMixer
             };
         }
 
-        /// <summary>Numbers that sit in a column or change live keep a fixed width (no jitter).</summary>
-        public static T Tabular<T>(T tb) where T : TextBlock
-        {
-            System.Windows.Documents.Typography.SetNumeralAlignment(tb, FontNumeralAlignment.Tabular);
-            return tb;
-        }
-
         /// <summary>Round button (Dim.Button) with a vector icon.</summary>
         /// <summary>A click counts only if the button is released where it was pressed; moving away cancels it.
         /// <paramref name="press"/> reports the pressed state for feedback.</summary>
@@ -169,6 +164,32 @@ namespace EdgeMixer
                 if (inside) click();
             };
             el.LostMouseCapture += (_, __) => { if (!down) return; down = false; press?.Invoke(false); };
+        }
+
+        /// <summary>Follows the pointer over an element that lights up: <paramref name="paint"/> gets every new state.
+        /// Returns what <see cref="Click"/> has to call as its press. A disabled element stays at rest.</summary>
+        public static Action<bool> Lights(FrameworkElement el, Action<Lighting> paint, Func<bool> enabled = null)
+        {
+            bool over = false, down = false, inside = false;
+            bool On() => enabled == null || enabled();
+            el.MouseEnter += (_, __) => { over = true; if (On()) paint(Lighting.Hover); };
+            el.MouseLeave += (_, __) => { over = false; paint(Lighting.Rest); };
+            // while it holds the pointer there is no MouseLeave
+            el.MouseMove += (_, e) =>
+            {
+                if (!down || Inside(el, e) == inside) return;
+                inside = !inside;
+                paint(inside ? Lighting.Pressed : Lighting.Rest);
+            };
+            return press =>
+            {
+                if (press && !On()) return;
+                if (!press && !down) return;
+                down = press;
+                if (press) inside = true;
+                // a release comes while the element still holds the pointer, a lost capture after it
+                paint(press ? Lighting.Pressed : over && inside && On() && Ptr.Holds(el) ? Lighting.Hover : Lighting.Rest);
+            };
         }
 
         public static bool Inside(UIElement el, MouseEventArgs e) => new Rect(el.RenderSize).Contains(Ptr.Pos(e, el));
@@ -232,6 +253,8 @@ namespace EdgeMixer
     }
 
     /// <summary>Where the pointer is and who holds it. The self-test stands in for the mouse here.</summary>
+    enum Lighting { Rest, Hover, Pressed }
+
     static class Ptr
     {
         public static Func<UIElement, Point> Test;   // the pointer in the coordinates of an element
@@ -239,6 +262,7 @@ namespace EdgeMixer
         public static Point Pos(MouseEventArgs e, UIElement el) => Test != null ? Test(el) : e.GetPosition(el);
         public static void Capture(UIElement el) { if (Test != null) Held = el; else el.CaptureMouse(); }
         public static void Release(UIElement el) { if (Test != null) Held = null; else el.ReleaseMouseCapture(); }
+        public static bool Holds(UIElement el) => Test != null ? Held == el : el.IsMouseCaptured;
         public static bool Busy => Test != null ? Held != null : Mouse.Captured != null;
     }
 
@@ -309,16 +333,42 @@ namespace EdgeMixer
         /// <summary>The part of the top corner in the last picture, for the self-test.</summary>
         internal double TopDrawn { get; private set; } = 1;
 
-        public LiquidShape()
+        public LiquidShape() : this(false) { }
+
+        /// <param name="still">only asked for its outlines, never shown</param>
+        LiquidShape(bool still)
         {
+            if (still) return;
             // The shape is drawn in several overlapping pieces, so its edge is made by an effect on the whole
             // element (one outline for the union) rather than by stroking each piece.
             UpdateEdge();
             Theme.Changed += UpdateEdge;
         }
 
+        double _folded;
+        DropShadowEffect _rim;
+        const double RimShare = 0.22;
+        /// <summary>1: the folded handle, 0: the panel. The handle has no light rim, it comes with the panel.</summary>
+        public double Folded
+        {
+            set
+            {
+                if (_folded == value) return;
+                _folded = value;
+                Rim();
+            }
+        }
+        void Rim()
+        {
+            if (_rim == null) return;
+            _rim.Opacity = RimShare * (1 - _folded);
+            var now = _folded > 0.995 ? null : _rim;
+            if (Effect != now) Effect = now;
+        }
+
         void UpdateEdge()
         {
+            _rim = null;
             Effect = Theme.Glass ? null
                 // high contrast: a full line around the panel
                 : Theme.HighContrast ? new DropShadowEffect { Color = Theme.Text.Color, ShadowDepth = 0, BlurRadius = 3, Opacity = 1 }
@@ -326,7 +376,8 @@ namespace EdgeMixer
                 // light: soft elevation, so the panel separates from white windows behind it
                 ? new DropShadowEffect { Color = Colors.Black, Direction = 270, ShadowDepth = 2, BlurRadius = 12, Opacity = 0.14 }
                 // dark: depth shadows vanish, so a faint light rim marks the edge instead
-                : new DropShadowEffect { Color = Colors.White, ShadowDepth = 0, BlurRadius = 1.5, Opacity = 0.22 };
+                : _rim = new DropShadowEffect { Color = Colors.White, ShadowDepth = 0, BlurRadius = 1.5, Opacity = RimShare };
+            Rim();
         }
 
         // One fill for all the pieces, which overlap: drawn one after another, the soft pixels of an edge that lies between two
@@ -437,6 +488,10 @@ namespace EdgeMixer
             if (fTop > 0.3) yield return FilletUp(colLeft, cardTop, fTop);
             if (fBot > 0.3) yield return FilletDown(colLeft, cardBottom, fBot);
         }
+
+        /// <summary>The outlines of the folded handle; its right side is at x, its middle at y.</summary>
+        internal static IEnumerable<Geometry> Handle(double x, double y, double w, double h) =>
+            new LiquidShape(still: true) { Edge = x, ColW = w, ColTop = y - h / 2, ColBottom = y + h / 2 }.Pieces();
 
         /// <summary>The part of a corner and a fillet that fits into the gap between them: 1 if both fit whole.</summary>
         static double Room(double gap, double r, double f) => gap <= 0 ? 0 : r + f < 0.001 ? 1 : Math.Min(1, gap / (r + f));
@@ -715,16 +770,23 @@ namespace EdgeMixer
     }
 
     /// <summary>
-    /// Thin horizontal slider with an accent fill. At rest the knob is a 12 px dot; while the value is being changed
-    /// (drag, wheel, or <see cref="Show"/>) it swells into a pill that shows the volume (0–100), like the YouTube seek bar
-    /// does when you skip with the keys. 600 ms after the last change it folds back into the dot: the text fades
-    /// first, then the width closes faster than the height, so the pill passes through a round drop.
+    /// Thin horizontal slider with an accent fill. At rest it is a plain 4 px line without a knob; while the value is being
+    /// changed (drag, wheel, or <see cref="Show"/>) a pill that shows the volume (0–100) or the time grows out of the line, like the
+    /// YouTube seek bar does when you skip with the keys. 600 ms after the last change it folds back into the line: the text
+    /// fades first, then the width closes faster than the height, so the pill passes through a round drop, and what is
+    /// left of it fades away.
     /// Windows animations off: the pill appears and disappears without the morph.
     /// </summary>
     public sealed class MiniSlider : AGrid
     {
-        /// <summary>The dot at rest and the pill with the number: the same everywhere.</summary>
-        public const double Dot = 12, PillH = 22, PillW = 38, HostW = 80;
+        /// <summary>The thickness of the line, into which the pill folds, and the pill with the number: the same everywhere.</summary>
+        public const double Line = 4, PillH = 22, HostW = 80;
+        /// <summary>The pill has a few fixed widths: for 1, 2 and 3 digits of a volume, and for a time as m:ss, mm:ss, h:mm:ss and
+        /// hh:mm:ss. It does not change with every digit.</summary>
+        public static double PillFor(string text) => text.Contains(':')
+            ? text.Length switch { <= 4 => 44, 5 => 52, <= 7 => 66, _ => 74 }
+            : text.Length switch { <= 1 => 24, 2 => 32, _ => 38 };
+        double _pillW = 38;
         static readonly KeySpline EaseOut = new KeySpline(0.23, 1, 0.32, 1);
         static readonly KeySpline EaseInOut = new KeySpline(0.77, 0, 0.175, 1);
 
@@ -744,7 +806,7 @@ namespace EdgeMixer
         public bool Dragging { get; private set; }
         public double Value => _value;
         public event Action<double> ValueChanged;
-        /// <summary>The pill stays within the slider at both ends, where the edge of the dot is.</summary>
+        /// <summary>The pill stays within the slider at both ends, where the line ends.</summary>
         public bool Inside;
         /// <summary>The wheel belongs to the list around the slider.</summary>
         public bool WheelAsScroll;
@@ -778,8 +840,43 @@ namespace EdgeMixer
             }
         }
 
-        /// <summary>A step of the wheel over the row of the slider.</summary>
-        public void Nudge(double by) { Set(_value + by / _max, true); Show(_value); }
+        /// <summary>A step of the wheel over the row of the slider. A muted one stays muted when it is turned down.</summary>
+        public void Nudge(double by)
+        {
+            if (_value == 0 && by <= 0) return;
+            Set(From + by / _max, true);
+            Show(_value);
+        }
+
+        /// <summary>One step of the wheel and of the arrow keys on a slider for the time.</summary>
+        public static readonly TimeSpan TimeStep = TimeSpan.FromSeconds(5);
+        TimeSpan _length;
+        /// <summary>The slider is the time of a track this long, not a volume. The place is given to <see cref="Chosen"/>.</summary>
+        public TimeSpan Length
+        {
+            get => _length;
+            set
+            {
+                if (_length == value) return;
+                _length = value;
+                Access.Of(this).Step = value > TimeSpan.Zero ? TimeStep / value : 0;
+                Layout();
+            }
+        }
+        bool Timed => _length > TimeSpan.Zero;
+        /// <summary>The place in the track where the slider was let go, or where the wheel or the keys have come to rest.</summary>
+        public event Action<double> Chosen;
+        readonly DispatcherTimer _settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        /// <summary>A place is being chosen and has not been given out yet: the track that plays must not move the slider.</summary>
+        public bool Choosing => Timed && Dragging || _settle.IsEnabled;
+        void Settle() { _settle.Stop(); _settle.Start(); }
+
+        /// <summary>m:ss, mm:ss, h:mm:ss or hh:mm:ss.</summary>
+        public static string Time(TimeSpan t)
+        {
+            long s = Math.Max(0, (long)Math.Floor(t.TotalSeconds + 0.001));
+            return s < 3600 ? $"{s / 60}:{s % 60:00}" : $"{s / 3600}:{s / 60 % 60:00}:{s % 60:00}";
+        }
 
         /// <summary>The volume itself, where the slider may show 0 because it is muted: the wheel and the keys go on from it.</summary>
         public Func<double> Real;
@@ -794,21 +891,22 @@ namespace EdgeMixer
             Height = 34;   // 4 px track, but a tall hit target that also holds the pill
             Background = Brushes.Transparent;
             Cursor = Cursors.Hand;
-            Children.Add(_rail = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = Theme.Rail, VerticalAlignment = VerticalAlignment.Center });
+            Children.Add(_rail = new Border { Height = Line, CornerRadius = new CornerRadius(Line / 2), Background = Theme.Rail, VerticalAlignment = VerticalAlignment.Center });
             _fillBrush = new SolidColorBrush(accent);
-            _fill = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = _fillBrush, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+            _fill = new Border { Height = Line, CornerRadius = new CornerRadius(Line / 2), Background = _fillBrush, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
             Children.Add(_fill);
 
-            _pct = Ui.Tabular(new TextBlock
+            _pct = new TextBlock
             {
-                FontFamily = Ui.Text, FontSize = Ui.FsBody, FontWeight = FontWeights.Normal, Foreground = _pctBrush,
-                LineStackingStrategy = LineStackingStrategy.BlockLineHeight, LineHeight = Ui.LhBody,
+                FontFamily = Ui.Text, FontSize = Ui.FsFootnote, FontWeight = Ui.Medium, Foreground = _pctBrush,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0,
-                Margin = new Thickness(0, 0, 0, 1),
-            });
+            };
+            // the digits, not their line box, stay in the middle of the pill while it grows and folds
+            double low = _pct.FontFamily.Baseline * _pct.FontSize - Ui.CapHeight(_pct) / 2 - _pct.FontFamily.LineSpacing * _pct.FontSize / 2;
+            _pct.Margin = new Thickness(0, Math.Max(0, -2 * low), 0, Math.Max(0, 2 * low));
             _knob = new Border
             {
-                Width = Dot, Height = Dot, CornerRadius = new CornerRadius(PillH / 2), Background = _knobBrush,
+                Width = Line, Height = Line, CornerRadius = new CornerRadius(PillH / 2), Background = _knobBrush, Opacity = 0,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = _pct,
             };
             _knobHost.Children.Add(_knob);
@@ -827,7 +925,8 @@ namespace EdgeMixer
             acc.Value = () => From;
             acc.PadX = 8;
             acc.PadY = (PillH + 4 - 34) / 2;
-            acc.SetValue = v => { Set(v, true); Show(v); };
+            acc.SetValue = v => { if (Timed) Settle(); Set(v, true); Show(v); };
+            _settle.Tick += (_, __) => { _settle.Stop(); if (!Dragging) Chosen?.Invoke(_value); };
             _idle.Tick += (_, __) => { _idle.Stop(); if (!Dragging) Morph(false); };
 
             MouseLeftButtonDown += (_, e) =>
@@ -835,7 +934,7 @@ namespace EdgeMixer
                 e.Handled = true;
                 var p = Ptr.Pos(e, this);
                 // the second press of a double click: back to the value before the last change, and with another one forth
-                if (DateTime.Now - _pressAt < TimeSpan.FromMilliseconds(System.Windows.Forms.SystemInformation.DoubleClickTime) && (p - _pressPos).Length < 4)
+                if (!Timed && DateTime.Now - _pressAt < TimeSpan.FromMilliseconds(System.Windows.Forms.SystemInformation.DoubleClickTime) && (p - _pressPos).Length < 4)
                 {
                     _pressAt = default;
                     Set(_pressBefore ?? _pressFrom, true);
@@ -857,6 +956,15 @@ namespace EdgeMixer
                 if (WheelAsScroll) return;
                 e.Handled = true;
                 if (_value == 0 && e.Delta < 0) return;   // it cannot go lower, and a muted one stays muted
+                if (Timed)
+                {
+                    double steps = Math.Round(Ui.WheelStep(e) * 100);
+                    if (steps == 0) return;
+                    Settle();   // first: from here on the track that plays does not move the slider
+                    Set(_value + steps * (TimeStep / _length), true);
+                    Show(_value);
+                    return;
+                }
                 double from = From;
                 if (DateTime.Now - _wheelAt > WheelSeries) Before = from;
                 _wheelAt = DateTime.Now;
@@ -873,6 +981,9 @@ namespace EdgeMixer
             Ptr.Release(this);
             _idle.Stop();
             _idle.Start();
+            if (!Timed) return;
+            _settle.Stop();
+            Chosen?.Invoke(_value);
         }
 
         Color _accent = Colors.White;
@@ -897,7 +1008,7 @@ namespace EdgeMixer
             Ui.FadeInk(_fillBrush, _filled = FillColor, animate);
         }
 
-        /// <summary>Opens the pill on <paramref name="v"/> and restarts the 600 ms countdown back to the dot
+        /// <summary>Opens the pill on <paramref name="v"/> and restarts the 600 ms countdown back to the line
         /// (used when the volume changes from elsewhere, e.g. the wheel over the card).</summary>
         public void Show(double v)
         {
@@ -909,15 +1020,14 @@ namespace EdgeMixer
 
         public void SetValue(double v)
         {
-            if (Dragging) return;
+            if (Dragging || _settle.IsEnabled) return;
             _value = Math.Clamp(v, 0, 1);
             Layout();
         }
 
         void FromMouse(Point p)
         {
-            double w = Math.Max(1, ActualWidth - Dot);
-            double v = (p.X - Dot / 2) / w;
+            double v = p.X / Math.Max(1, ActualWidth);
             Set(_max > 1 && Math.Abs(v * _max - 1) < 0.04 ? 1 / _max : v, true);
         }
 
@@ -930,15 +1040,20 @@ namespace EdgeMixer
 
         void Layout()
         {
-            double end = Inside ? _knob.Width : Dot;
+            double end = Inside ? _knob.Width : Line;
             double cx = end / 2 + _value * Math.Max(0, ActualWidth - end);
-            _fill.Width = Math.Max(4, cx);
+            _fill.Width = _value * ActualWidth;   // its end is always under the pill
             Canvas.SetLeft(_knobHost, cx - HostW / 2);
             _knobHost.Height = ActualHeight;
-            if (!_hushed) _pct.Text = Math.Round(_value * 100 * _max).ToString();
+            if (_hushed) return;
+            _pct.Text = Timed ? Time(_value * _length) : Math.Round(_value * 100 * _max).ToString();
+            double w = PillFor(_pct.Text);
+            if (_pillW == w) return;
+            _pillW = w;
+            if (_open) Anim(_knob, WidthProperty, w, Spring.Reduced ? 0 : 160, EaseOut, 0);
         }
 
-        /// <summary>Dot and pill keep the theme knob colour (never the fill's accent), with text that stays readable on it.</summary>
+        /// <summary>The pill keeps the theme knob colour (never the fill's accent), with text that stays readable on it.</summary>
         void Paint(bool animate)
         {
             Ui.FadeInk(_knobBrush, Ui.Mix(Theme.Knob.Color, Color.FromRgb(0x8E, 0x8E, 0x93), _muted), animate);
@@ -946,7 +1061,7 @@ namespace EdgeMixer
         }
 
         bool _hushed;
-        /// <summary>The sound is switched off: the pill becomes the dot at once, on its way to 0, and its number goes
+        /// <summary>The sound is switched off: the pill folds into the line at once, on its way to 0, and its number goes
         /// without counting down.</summary>
         public void Hush()
         {
@@ -967,20 +1082,23 @@ namespace EdgeMixer
             if (hush)
             {
                 Anim(_pct, OpacityProperty, 0, still ? 0 : 70, EaseOut, 0);
-                Anim(_knob, WidthProperty, Dot, still ? 0 : 180, EaseOut, 0);
-                Anim(_knob, HeightProperty, Dot, still ? 0 : 180, EaseOut, 0);
+                Anim(_knob, WidthProperty, Line, still ? 0 : 180, EaseOut, 0);
+                Anim(_knob, HeightProperty, Line, still ? 0 : 180, EaseOut, 0);
+                Anim(_knob, OpacityProperty, 0, still ? 0 : 60, EaseOut, still ? 0 : 120);
             }
             else if (open)
             {
-                Anim(_knob, WidthProperty, PillW, still ? 0 : 160, EaseOut, 0);
+                Anim(_knob, OpacityProperty, 1, still ? 0 : 60, EaseOut, 0);
+                Anim(_knob, WidthProperty, _pillW, still ? 0 : 160, EaseOut, 0);
                 Anim(_knob, HeightProperty, PillH, still ? 0 : 160, EaseOut, 0);
                 Anim(_pct, OpacityProperty, 1, still ? 0 : 120, EaseOut, still ? 0 : 60);
             }
             else
             {
                 Anim(_pct, OpacityProperty, 0, still ? 0 : 80, EaseOut, 0);
-                Anim(_knob, WidthProperty, Dot, still ? 0 : 180, EaseInOut, still ? 0 : 40);
-                Anim(_knob, HeightProperty, Dot, still ? 0 : 260, EaseInOut, still ? 0 : 40);
+                Anim(_knob, WidthProperty, Line, still ? 0 : 180, EaseInOut, still ? 0 : 40);
+                Anim(_knob, HeightProperty, Line, still ? 0 : 260, EaseInOut, still ? 0 : 40);
+                Anim(_knob, OpacityProperty, 0, still ? 0 : 80, EaseOut, still ? 0 : 220);
             }
         }
 
@@ -1005,7 +1123,7 @@ namespace EdgeMixer
     public sealed class Toggle : Grid
     {
         const double Pad = 2;
-        readonly double W, Knob, Stretch;
+        readonly double W, KnobW, Stretch;
         static readonly KeySpline EaseOut = new KeySpline(0.23, 1, 0.32, 1);
         readonly Border _knob;
         readonly TranslateTransform _x = new TranslateTransform();
@@ -1014,12 +1132,16 @@ namespace EdgeMixer
 
         public bool IsOn => _on;
 
-        /// <summary>44×26 in the settings; a smaller one where the row is low.</summary>
-        public Toggle(bool on, double width = 44, double height = 26)
+        /// <summary>The part that slides, for the self-test.</summary>
+        internal Border Knob => _knob;
+
+        /// <summary>A flat capsule in a capsule, 2 around it: 52×24 with a knob of 32×20 in the settings,
+        /// 40×18 with one of 22×14 in the cards, where the rows are low.</summary>
+        public Toggle(bool on, bool small = false)
         {
-            double H = height;
-            W = width;
-            Knob = H - 2 * Pad;
+            double H = small ? 18 : 24, knobH = H - 2 * Pad;
+            W = small ? 40 : 52;
+            KnobW = small ? 22 : 32;
             Stretch = Math.Round(H * 0.23);
             Width = W; Height = H;
             Cursor = Cursors.Hand;   // only the switch shows the hand, not the row it is in
@@ -1027,10 +1149,9 @@ namespace EdgeMixer
             Children.Add(new Border { CornerRadius = new CornerRadius(H / 2), Background = _track });
             _knob = new Border
             {
-                Width = Knob, Height = Knob, CornerRadius = new CornerRadius(Knob / 2), Background = _knobBrush,
+                Width = KnobW, Height = knobH, CornerRadius = new CornerRadius(knobH / 2), Background = _knobBrush,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(Pad, 0, 0, 0), RenderTransform = _x,
-                Effect = new DropShadowEffect { Color = Colors.Black, Direction = 270, ShadowDepth = 1.5, BlurRadius = 4, Opacity = 0.25 },
             };
             Children.Add(_knob);
             Paint(false);
@@ -1040,7 +1161,7 @@ namespace EdgeMixer
         static Color OnColor => Theme.ToggleOn.Color;
         static Color OffColor => Theme.ToggleOff.Color;
 
-        /// <summary>Press feedback: the knob stretches by a quarter towards the middle.</summary>
+        /// <summary>Press feedback: the knob stretches by a quarter of its height towards the middle.</summary>
         public void Press(bool down)
         {
             if (_pressed == down) return;
@@ -1057,11 +1178,11 @@ namespace EdgeMixer
 
         void Paint(bool animate, bool trackToo = true)
         {
-            double kw = Knob + (_pressed && !Spring.Reduced ? Stretch : 0);
+            double kw = KnobW + (_pressed && !Spring.Reduced ? Stretch : 0);
             double x = _on ? W - 2 * Pad - kw : 0;
             bool move = animate && !Spring.Reduced;
             Anim(_knob, WidthProperty, kw, move ? 200 : 0);
-            Anim(_x, TranslateTransform.XProperty, x, move ? 260 : 0);
+            Anim(_x, TranslateTransform.XProperty, x, move ? trackToo ? 260 : 200 : 0);   // a press: as fast as the width, or the far end nears the edge
             if (!trackToo) return;
             Ui.FadeInk(_track, _on ? OnColor : OffColor, animate);
             Ui.FadeInk(_knobBrush, _on ? Theme.ToggleKnobOn : Theme.ToggleKnob, animate);
@@ -1156,10 +1277,10 @@ namespace EdgeMixer
         }
     }
 
-    public enum IconKind { Speaker, SpeakerWaves, Bell, AppTile, Close, Pin, Check, ChevronDown, Gear, Dots,
+    public enum IconKind { Speaker, SpeakerWaves, Bell, AppTile, Close, Pin, Check, ChevronDown, RowChevron, Gear, Dots,
                            Battery, Laptop, Mouse, Keyboard, Headphones, Gamepad, Phone,
                            AirPodLeft, AirPodRight, AirPodsCase, MagicMouse, Trackpad,
-                           Play, Pause, Next, Previous, Sliders, AppDashed, MusicNote, BatteryEmpty, Mic, Drive, Shield, ShieldOn, Download }
+                           Play, Pause, Next, Previous, Sliders, AppDashed, MusicNote, BatteryEmpty, Mic, Drive, Shield, ShieldOn, Download, Windows }
 
     /// <summary>
     /// The sign left of a volume slider: a speaker with one wave up to 30 %, two up to 60 %, three above, and a cross when
@@ -1291,11 +1412,14 @@ namespace EdgeMixer
         const string MicStand = "M3.7,7.3 C3.7,9.8 5.6,11.6 8,11.6 C10.4,11.6 12.3,9.8 12.3,7.3 M8,11.6 V14.2 M5.8,14.4 H10.2";
         const string BellBody = "M8,1.2 C5.4,1.2 3.7,3.2 3.7,5.8 V8.9 L2.3,11 C1.9,11.6 2.3,12.3 3,12.3 H13 C13.7,12.3 14.1,11.6 13.7,11 L12.3,8.9 V5.8 C12.3,3.2 10.6,1.2 8,1.2 Z M6.2,13.3 H9.8 C9.6,14.3 8.9,14.9 8,14.9 C7.1,14.9 6.4,14.3 6.2,13.3 Z";
         const string Tile = "M4.5,2 H11.5 C12.9,2 14,3.1 14,4.5 V11.5 C14,12.9 12.9,14 11.5,14 H4.5 C3.1,14 2,12.9 2,11.5 V4.5 C2,3.1 3.1,2 4.5,2 Z";
+        const string WindowsPanes = "M0,0 H7.4 V7.4 H0 Z M8.6,0 H16 V7.4 H8.6 Z M0,8.6 H7.4 V16 H0 Z M8.6,8.6 H16 V16 H8.6 Z";   // the key with the Windows logo
         const string X = "M4,4 L12,12 M12,4 L4,12";
         const string PinHead = "M5,1.4 H11 C11.7,1.4 12,2.2 11.5,2.7 L10.4,3.9 V6.9 L12.6,9.1 C13.1,9.6 12.7,10.4 12,10.4 H4 C3.3,10.4 2.9,9.6 3.4,9.1 L5.6,6.9 V3.9 L4.5,2.7 C4,2.2 4.3,1.4 5,1.4 Z";
         const string PinNeedle = "M8,10.4 V14.6";
         const string CheckMark = "M4.3,8.4 L6.9,11 L11.7,5.4";
         const string Chevron = "M4.5,6.2 L8,9.8 L11.5,6.2";
+        // the one at the end of a row: a right angle, 10 by 6 as it is seen when the icon is 16 high
+        const string RowChevronLine = "M3.9,5.95 L8,10.05 L12.1,5.95";
         const string DotsBody = "M4.1,8 A1.5,1.5 0 1 0 1.1,8 A1.5,1.5 0 1 0 4.1,8 Z M9.5,8 A1.5,1.5 0 1 0 6.5,8 A1.5,1.5 0 1 0 9.5,8 Z M14.9,8 A1.5,1.5 0 1 0 11.9,8 A1.5,1.5 0 1 0 14.9,8 Z";
         // devices (battery panel), drawn in the same solid style: filled bodies, details cut out (even-odd)
         const string BatteryOutline = "M2.6,4.6 H11.4 C12.2,4.6 12.8,5.2 12.8,6 V10 C12.8,10.8 12.2,11.4 11.4,11.4 H2.6 C1.8,11.4 1.2,10.8 1.2,10 V6 C1.2,5.2 1.8,4.6 2.6,4.6 Z";
@@ -1321,8 +1445,8 @@ namespace EdgeMixer
         const string TrackpadBody = "M3,2.2 H13 C14.2,2.2 15,3 15,4.2 V11.8 C15,13 14.2,13.8 13,13.8 H3 C1.8,13.8 1,13 1,11.8 V4.2 C1,3 1.8,2.2 3,2.2 Z M2.6,3.8 V12.2 H13.4 V3.8 Z";
         const string PhoneBody = "M5.4,1 H10.6 C11.6,1 12.3,1.7 12.3,2.7 V13.3 C12.3,14.3 11.6,15 10.6,15 H5.4 C4.4,15 3.7,14.3 3.7,13.3 V2.7 C3.7,1.7 4.4,1 5.4,1 Z M6.8,12.6 H9.2 V13.4 H6.8 Z";
 
-        /// <summary>Every stroke renders at 2 px, matching the semibold text next to the icons.</summary>
-        const double StrokePx = 2;
+        /// <summary>Every stroke renders at 2 px, matching the semibold text next to the icons; only the chevron of a row is thinner.</summary>
+        const double StrokePx = 2, RowChevronPx = 1.8;
 
         static readonly Geometry GearGeometry = BuildGear();
 
@@ -1462,6 +1586,11 @@ namespace EdgeMixer
                 case IconKind.ChevronDown:
                     _c.Children.Add(Line(Chevron, 0));
                     break;
+                case IconKind.RowChevron:
+                    var thin = Line(RowChevronLine, 0);
+                    thin.StrokeThickness = RowChevronPx * 16 / Math.Max(1, Width);
+                    _c.Children.Add(thin);
+                    break;
                 case IconKind.Gear:
                     _c.Children.Add(new Path { Data = GearGeometry, Fill = Fg });
                     break;
@@ -1478,6 +1607,7 @@ namespace EdgeMixer
                     _c.Children.Add(Line(BatteryCap, 0));
                     break;
                 case IconKind.Play: _c.Children.Add(Fill(PlayBody)); break;
+                case IconKind.Windows: _c.Children.Add(Fill(WindowsPanes)); break;
                 case IconKind.Pause: _c.Children.Add(Fill(PauseBody)); break;
                 case IconKind.Next: _c.Children.Add(Fill(NextBody)); break;
                 case IconKind.Previous: _c.Children.Add(Fill(PreviousBody)); break;
