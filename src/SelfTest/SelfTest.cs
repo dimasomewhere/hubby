@@ -623,6 +623,7 @@ namespace EdgeMixer
             if (System.IO.Path.GetFileName(dir) == "stay-pic") { await StayShots(dir); return; }
             if (System.IO.Path.GetFileName(dir) == "stay-test") { await StayTest(dir); return; }
             if (System.IO.Path.GetFileName(dir) == "sections-test") { await SectionsTest(dir); return; }
+            if (System.IO.Path.GetFileName(dir) == "shown-test") { await ShownTest(dir); return; }
             if (System.IO.Path.GetFileName(dir) == "update-test") { await UpdateTest(dir); return; }
             if (System.IO.Path.GetFileName(dir) == "press") { await PressShots(Shot); return; }
             if (System.IO.Path.GetFileName(dir) is "update1" or "update2" or "update3" or "update4") { await UpdateShots(Shot, dir[^1] - '1'); return; }
@@ -1697,7 +1698,7 @@ namespace EdgeMixer
             var switches = Parts<Toggle>(_root).Where(t => t.IsVisible && !_hcMenu.IsAncestorOf(t)).ToList();
             var view = new Rect(_buttonsPage.TranslatePoint(new Point(), _root), _buttonsPage.RenderSize);
             var seen = switches.Where(t => view.Contains(Center(t))).ToList();   // the list scrolls: the lower ones are out of sight
-            Check("settings: a hand over the switches, not over their rows", switches.Count == 6 && seen.Count == 6 && seen.All(t => Hand(Center(t)) && !Hand(new Point(Center(t).X - 60, Center(t).Y))));
+            Check("settings: a hand over the switches, not over their rows", switches.Count == 7 && seen.Count == 7 && seen.All(t => Hand(Center(t)) && !Hand(new Point(Center(t).X - 60, Center(t).Y))));
             double settingsWas = PanelH;
             {
                 // three ways back, one of them leads on
@@ -4178,6 +4179,7 @@ namespace EdgeMixer
             await AiResetChecks(Check); await AiNewsChecks(Check, Run);
             StayChecks(Check, Run);
             await SectionChecks(Check, Run, Click);
+            await DiscordShownChecks(Check, Run, Click);
             GlassChecks(Check, n => Run(n));
 
             Collapse();

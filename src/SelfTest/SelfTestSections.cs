@@ -86,9 +86,9 @@ namespace EdgeMixer
                 string Has(FrameworkElement page) { Go(page); return string.Join("|", Of<TextBlock>(page).Where(t => t.IsVisible && t.Text.Length > 0).Select(t => t.Text)); }
                 var want = new (FrameworkElement Page, string[] Words)[]
                 {
-                    (_updatePage, new[] { "Проверять обновления", "Проверить" }), (_playerPage, new[] { "Отображать плеер", "Авто" }), (_discordPage, new[] { DiscordRow.Ru }),
+                    (_updatePage, new[] { "Проверять обновления", "Проверить" }), (_playerPage, new[] { "Отображать плеер", "Авто" }), (_discordPage, new[] { "Отображать Discord", DiscordRow.Ru }),
                     (_aiPage, new[] { "Отображать лимиты", "Сервисы", "Claude", "Codex", "Уведомлять об обновлении лимитов" }),
-                    (_buttonsPage, new[] { "Отображать всегда", "Кнопки", "Общая громкость", "Системные звуки", "Микрофон", "Плеер", "VPN", "Лимиты AI", "Скрывать неактивные", "Скрытые приложения" }),
+                    (_buttonsPage, new[] { "Отображать всегда", "Кнопки", "Общая громкость", "Системные звуки", "Микрофон", "Плеер", "Discord", "VPN", "Лимиты AI", "Скрывать неактивные", "Скрытые приложения" }),
                     (_themePage, new[] { "Как в Windows", "Тёмная", "Светлая", "Стекло", "Ручка", "Волна у края экрана" }), (_placePage, new[] { "Правый край", "Левый край", "Открывать касанием края" }),
                     (_keysPage, new[] { "Открыть панель", "Микрофон" }), (_alertsPage, new[] { "Обновление лимитов AI" }), (_langPage, new[] { "Запуск с Windows", "Язык" }),
                     (_aboutPage, new[] { "Hubby", "Версия " + _update.Current, "GitHub", UpdateService.Repository, "Проблемы", "Обсуждения", "Выпуски", "Документы", "Условия использования", "Политика конфиденциальности", "Лицензия", "GPL-3.0", "Hubby не собирает данные", "Стать спонсором", "Сведения для сообщения об ошибке", "Скопировать" }),

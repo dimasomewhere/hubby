@@ -297,6 +297,7 @@ namespace EdgeMixer
             ["About"] = new[] { "Über Hubby", "Acerca de Hubby", "À propos", "Informazioni", "Sobre o Hubby", "حول Hubby", "关于", "Hubby について" },
             ["Buttons"] = new[] { "Tasten", "Botones", "Boutons", "Pulsanti", "Botões", "الأزرار", "按钮", "ボタン" },
             ["Handle"] = new[] { "Griff", "Tirador", "Poignée", "Maniglia", "Alça", "المقبض", "把手", "ハンドル" },
+            ["Show Discord"] = new[] { "Discord anzeigen", "Mostrar Discord", "Afficher Discord", "Mostra Discord", "Mostrar Discord", "إظهار Discord", "显示 Discord", "Discord を表示" },
             ["Show limits"] = new[] { "Limits anzeigen", "Mostrar límites", "Afficher les limites", "Mostra limiti", "Mostrar limites", "إظهار الحدود", "显示限额", "利用枠を表示" },
             ["Services"] = new[] { "Dienste", "Servicios", "Services", "Servizi", "Serviços", "الخدمات", "服务", "サービス" },
             ["Version {0}"] = new[] { "Version {0}", "Versión {0}", "Version {0}", "Versione {0}", "Versão {0}", "الإصدار {0}", "版本 {0}", "バージョン {0}" },

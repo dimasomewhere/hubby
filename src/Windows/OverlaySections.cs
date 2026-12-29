@@ -334,9 +334,10 @@ namespace EdgeMixer
 
         FrameworkElement BuildDiscordPage()
         {
-            var voices = new StackPanel();
+            StackPanel shown = new StackPanel(), voices = new StackPanel();
+            AddToggle(shown, "Отображать Discord", "Show Discord", () => _settings.ShowDiscord, SetDiscordShown);
             AddToggle(voices, DiscordRow.Ru, DiscordRow.En, () => _settings.DiscordVoices, on => { _settings.DiscordVoices = on; UseDiscord(on); });
-            return ScrollPage(Cell(voices),
+            return ScrollPage(Cell(shown), FrameSpace(), Cell(voices),
                 SectionFooter("Громкость каждого участника голосового канала.\nПримите запрос Hubby в окне Discord", "A volume for everyone in your voice channel.\nAccept Hubby’s request in the Discord window"));
         }
 
