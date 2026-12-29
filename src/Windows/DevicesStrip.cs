@@ -88,8 +88,8 @@ namespace EdgeMixer
                 {
                     IsHitTestVisible = false, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = _iconScale,
                 };
-                // one size for every value, small enough that "100%" keeps clear of the ring
-                _num = Ui.CapCentred(Ui.Tabular(Ui.T("", 10, Theme.Text, Ui.Strong)), Dim.Ring);
+                // one size for every value: "100%" keeps about 4 to the ring on both sides
+                _num = Ui.CapCentred(Ui.T("", 12, Theme.Text, Ui.Strong), Dim.Ring);
                 _num.HorizontalAlignment = HorizontalAlignment.Center;
                 _num.IsHitTestVisible = false;
                 _num.RenderTransformOrigin = new Point(0.5, 0.5);
