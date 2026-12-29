@@ -54,7 +54,7 @@ Hubby lives at the edge of your screen. At rest you only see a thin handle. Poin
     <td width="50%" valign="top">
       <img src="docs/images/animated/player.webp" alt="Player" width="100%">
       <h3>Player</h3>
-      <p>Title, cover, pause and skip for whatever is playing. The background follows the colours of the cover</p>
+      <p>Title, cover, pause, skip and seek for whatever is playing. The background follows the colours of the cover</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/animated/devices-en.webp" alt="Devices" width="100%">
@@ -98,7 +98,7 @@ Hubby collects nothing: no accounts, ads or statistics. Your settings stay on yo
 
 Since version 0.1.6.6 Hubby tells you about new versions itself. Open its settings and click Update: your settings are kept. You can turn the check off there too.
 
-On an older version, download the new installer and run it. It finds the old version and updates it.
+On an older version, download the new installer and run it. It finds the old version and updates it, your settings are kept.
 
 <p align="center">
   <img src="docs/images/settings-en.png" alt="Hubby settings" width="40%">
