@@ -46,7 +46,7 @@ namespace EdgeMixer
 
         public IHidLink Open(bool features) { Opened++; return Locked ? null : this; }
         static readonly (string Name, byte[] Frame)[] Old = { ("enter", G435Receiver.Enter), ("linked", G435Receiver.Linked), ("remote", G435Receiver.Remote), ("charge", G435Receiver.Charge), ("local", G435Receiver.Local), ("leave", G435Receiver.Leave) },
-            Newer = { ("open", G435Receiver.Open), ("start", G435Receiver.Start), ("begins", G435Receiver.Begins), ("mode", G435Receiver.Mode), ("remote", G435Receiver.NewRemote), ("mode", G435Receiver.ModeAgain), ("charge", G435Receiver.NewCharge), ("local", G435Receiver.NewLocal), ("close", G435Receiver.Close) };
+            Newer = { ("open", G435Receiver.Open), ("start", G435Receiver.Start), ("begins", G435Receiver.Begins), ("mode", G435Receiver.Mode), ("remote", G435Receiver.NewRemote), ("mode", G435Receiver.ModeAgain), ("charge", G435Receiver.NewCharge), ("close", G435Receiver.Close) };
         public bool MayWrite => !ReadOnly;
         public bool Write(byte[] a)
         {
@@ -97,7 +97,7 @@ namespace EdgeMixer
     {
         static void G435Checks(Action<string, bool> check)
         {
-            const string Whole = "enter linked remote charge local leave", Newer = "open start begins mode remote mode charge local close";
+            const string Whole = "enter linked remote charge local leave", Newer = "open start begins mode remote mode charge close";
             var made = new List<FakeG435>();
             FakeG435 New(Action<FakeG435> with = null) { var f = new FakeG435(); with?.Invoke(f); made.Add(f); return f; }
 
@@ -178,14 +178,14 @@ namespace EdgeMixer
             var other = Fresh(x => x.LoudFrom = 0);
             check("G435, newer receiver: the level in a usual session, with sound too", other.Scan() == "Logitech G435 65" && other.Way == Newer && other.Looks == 0 && other.Mark == "");
             check("G435, newer receiver: at most once in 15 minutes", other.Scan(14) == "Logitech G435 65" && other.Way == Newer && other.Scan(1.1) == "Logitech G435 65" && other.Way == Newer + " " + Newer);
-            var frames = new[] { G435Receiver.Open, G435Receiver.Start, G435Receiver.Begins, G435Receiver.Mode, G435Receiver.NewRemote, G435Receiver.ModeAgain, G435Receiver.NewCharge, G435Receiver.NewLocal, G435Receiver.Close };
+            var frames = new[] { G435Receiver.Open, G435Receiver.Start, G435Receiver.Begins, G435Receiver.Mode, G435Receiver.NewRemote, G435Receiver.ModeAgain, G435Receiver.NewCharge, G435Receiver.Close };
             check("G435, newer receiver: no frame of the mode for new firmware, and every sum is right", frames.All(a => a.Length == 65 && a[0] == 0 && a[1] is 0x80 or 0x84 or 0x85 && Sum(a)) && G435Receiver.Sum(System.Text.Encoding.ASCII.GetBytes("123456789")) == 0x31C3);
             bool Sum(byte[] a) { var b = a[1..]; int sum = b[2] | b[3] << 8; b[2] = b[3] = 0; return G435Receiver.Sum(b) == sum; }
-            check("G435, newer receiver: a failure at any step closes the session and the remote mode", Enumerable.Range(0, 9).All(n => new[] { true, false }.All(breaks =>
+            check("G435, newer receiver: a failure at any step closes the session, and nothing else is sent", Enumerable.Range(0, 8).All(n => new[] { true, false }.All(breaks =>
             {
                 var f = Fresh(x => { if (breaks) x.Breaks = n; else x.Refuses = n; });
                 f.Scan();
-                return f.Sent.Last() == "close" && f.Sent.Contains("remote") == f.Sent.Contains("local") && f.Sent.LastIndexOf("remote") <= f.Sent.IndexOf("local") && !f.Sent.Contains("UNKNOWN") && (n < 7 ? f.Shown() == "" : f.Shown() == "Logitech G435 65");
+                return (n == 0 ? f.Way == "open" : f.Sent.Last() == "close") && f.Sent.Count(s => s == "close") == (n == 0 ? 0 : n == 7 ? 2 : 1) && !f.Sent.Contains("UNKNOWN") && (n < 7 ? f.Shown() == "" : f.Shown() == "Logitech G435 65");
             })));
             var broken = Fresh(x => x.Always = "charge"); broken.Scan(); broken.Scan(16); int tries = broken.Sent.Count; broken.Scan(16);
             check("G435, newer receiver: two real failures in a row are enough, until it is connected anew", broken.Sent.Count == tries && Anew());
@@ -195,7 +195,7 @@ namespace EdgeMixer
             check("G435, newer receiver: off for five hours, asked twice each time, and the level comes back when it is on", asked && away.Scan(16) == "Logitech G435 65");
             check("G435, newer receiver: known over Bluetooth, held by another program, closing: nothing is sent", new[] { Fresh(x => x.Known = true), Fresh(x => x.ReadOnly = true), Fresh(x => x.Reader.Halt()) }.All(f => f.Scan() == "" && f.Sent.Count == 0));
             var middle = Fresh(); middle.OnSent = name => { if (name == "remote") System.Threading.Tasks.Task.Run(middle.Reader.Halt).Wait(100); };
-            check("G435, newer receiver: closing in the middle ends the session first", middle.Scan() == "" && middle.Way == "open start begins mode remote local close");
+            check("G435, newer receiver: closing in the middle ends the session first", middle.Scan() == "" && middle.Way == "open start begins mode remote close");
             check("G435: another page is not asked, a locked one is passed over", New(x => x.Page = 0xFF00) is var page && page.Scan() == "" && page.Opened == 0 && New(x => x.Locked = true) is var locked && locked.Scan() == "" && locked.Sent.Count == 0 && locked.Told.Count == 0 && locked.Mark == "");
             var held = New(x => x.ReadOnly = true); held.Scan(); held.Scan(16); held.Scan(16); held.ReadOnly = false;
             check("G435: while another program holds the receiver nothing is sent, afterwards it is asked", held.Sent.Count == 0 && held.Scan(16) == "Logitech G435 65");

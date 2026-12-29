@@ -27,11 +27,11 @@ namespace EdgeMixer
         internal static readonly byte[] Enter = { 0x06, 0x01, 0x03 }, Linked = { 0x06, 0x04, 0x03, 0x06, 0x00, 0x50, 0x41, 0x0E, 0x01, 0x01, 0xE3 },
             Remote = { 0x06, 0x04, 0x03, 0x07, 0x00, 0x50, 0x41, 0x0E, 0x02, 0x02, 0xE1, 0x01 }, Charge = { 0x06, 0x04, 0x03, 0x07, 0x00, 0x50, 0x41, 0x06, 0x03, 0x01, 0x00, 0x31 },
             Local = { 0x06, 0x04, 0x03, 0x07, 0x00, 0x50, 0x41, 0x0E, 0x04, 0x02, 0xE1, 0x00 }, Leave = { 0x06, 0x08, 0x03 };
-        /// <summary>The newer receiver: the session opens, its beginning, the mode is asked, set and asked again, the charge, the mode back, the session closes.</summary>
+        /// <summary>The newer receiver: the session opens, its beginning, the mode is asked, set and asked again, the charge, the session closes. Nobody has described a way back from the mode here, and it does not last.</summary>
         internal static readonly byte[] Open = Framed(0x84, 0x01), Start = Framed(0x85, 0x01),
             Begins = Framed(0x80, 0x50, 0x41, 0x06, 0x01, 0x0D, 0x00, 0x25, 0x34, 0x12, 0x5A, 0x5A, 0x01, 0x00, 0x00, 0x00, 0xF0, 0x00, 0x00, 0x00),
             Mode = Framed(0x80, 0x50, 0x41, 0x0E, 0x02, 0x01, 0xE0), NewRemote = Framed(0x80, 0x50, 0x41, 0x0E, 0x03, 0x02, 0xE1, 0x01), ModeAgain = Framed(0x80, 0x50, 0x41, 0x0E, 0x04, 0x01, 0xE0),
-            NewCharge = Framed(0x80, 0x50, 0x41, 0x06, 0x05, 0x01, 0x00, 0x31), NewLocal = Framed(0x80, 0x50, 0x41, 0x0E, 0x06, 0x02, 0xE1, 0x00), Close = Framed(0x85, 0x02);
+            NewCharge = Framed(0x80, 0x50, 0x41, 0x06, 0x05, 0x01, 0x00, 0x31), Close = Framed(0x85, 0x02);
         internal static readonly TimeSpan Every = TimeSpan.FromMinutes(15), Hold = TimeSpan.FromMinutes(30), Silence = TimeSpan.FromSeconds(10), Away = TimeSpan.FromMinutes(1);
 
         readonly Func<IEnumerable<IHidPort>> _ports;
@@ -84,7 +84,7 @@ namespace EdgeMixer
                     else if (port == null && newer != null && !known && _missed < 2 && !(now < _next)) _task = Task.Run(() => AskNewer(newer));
                 }
                 if (known || _last is not (int percent, DateTime at) || now - at > Hold || now < at) return null;
-                return new BatteryDevice { Name = "Logitech G435", Kind = DeviceKind.Headphones, Vendor = "046D", Percent = percent };
+                return new BatteryDevice { Name = "Logitech G435", Kind = DeviceKind.Headphones, Vendor = "046D", Percent = percent, At = at };
             }
         }
 
@@ -320,18 +320,18 @@ namespace EdgeMixer
         {
             byte[] charge = null;
             bool Ask(byte[] frame, int ms) => !_halt.IsSet && Exchange(link, frame, ms, ref charge);
-            bool remote = false;
+            bool opened = false;
             try
             {
-                bool taken = Ask(Open, 50) && Ask(Start, 50) && Ask(Begins, 450) && Ask(Mode, 120) && (remote = true) && Ask(NewRemote, 120) && Ask(ModeAgain, 120) && Ask(NewCharge, 600);
+                bool taken = (opened = Ask(Open, 50)) && Ask(Start, 50) && Ask(Begins, 450) && Ask(Mode, 120) && Ask(NewRemote, 120) && Ask(ModeAgain, 120) && Ask(NewCharge, 600);
                 if (charge != null) said.Volts = NewVolts(charge);
                 else if (!taken && !_halt.IsSet) said.Result = "request not taken";
             }
             catch (Exception ex) { said.Result = ex.GetType().Name; }
             finally
             {
-                foreach (var last in remote ? new[] { NewLocal, Close } : new[] { Close })
-                    try { if (!Exchange(link, last, 50, ref charge)) Exchange(link, last, 50, ref charge); } catch (Exception) { }
+                for (int i = 0; opened && i < 2; i++)   // the second time only if the first was not taken
+                    try { if (Exchange(link, Close, 50, ref charge)) break; } catch (Exception) { }
             }
         }
 
