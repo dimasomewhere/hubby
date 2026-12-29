@@ -259,10 +259,10 @@ namespace EdgeMixer
                 // off, on, and the first start of the new version
                 UseUpdates(TestUpdates(hub, dir = NewTestFolder())); await _update.Check(); run(100);
                 OpenPanel(Big.None); run(200); _update.Postpone(); OpenPanel(Big.Settings); run(200);
-                double tall = PanelNeeds; SwitchUpdates(false); run(100);
-                check("update: switched off, the offer leaves, the frame stays", _updateButton.IsVisible && _updateButton.Word == "Проверить" && !_updateButton.Main && _updateWhat.Text.StartsWith("Проверено в ") && tall == PanelNeeds && !_settings.CheckUpdates);
+                OpenSection(_updatePage, false); run(5); double tall = PanelNeeds; SwitchUpdates(false); run(100);
+                check("update: switched off, the offer leaves, the window stays", _updateButton.IsVisible && _updateButton.Word == "Проверить" && !_updateButton.Main && _updateWhat.Text.StartsWith("Проверено в ") && tall == PanelNeeds && !_settings.CheckUpdates && !_updateFeet.IsHitTestVisible && !_sectionDot.IsVisible);
                 int asked = hub.Asked; SwitchUpdates(true); await Until(() => hub.Asked > asked && HasUpdate); run(100);
-                check("update: switched on it asks at once", _updateButton.Word == "Посмотреть" && _subPage == null && _settings.CheckUpdates);
+                check("update: switched on it asks at once", !_updateButton.IsVisible && _goButton.IsVisible && _sectionDot.IsVisible && _page == _updatePage && _settings.CheckUpdates); OpenSection(_playerPage, false);
                 OpenPanel(Big.None); Collapse(); run(300);
                 Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "update.json"), "{\"Installing\":\"0.1.7\"}");
                 UseUpdates(TestUpdates(hub, dir, new Version(0, 1, 7))); TellUpdate(); run(120);
@@ -273,12 +273,12 @@ namespace EdgeMixer
                 // a version that comes out while Hubby runs
                 var hour = new DateTime(2026, 1, 2, 3, 4, 5);
                 double Y(FrameworkElement el) => el.TranslatePoint(new Point(), _root).Y;
-                string Places() => $"{Y(_title):0.0} " + string.Join(" ", ((StackPanel)_rootScroll.Content).Children.OfType<FrameworkElement>().Select(c => $"{Y(c):0.0}+{c.ActualHeight:0.0}")) + $" {_cardTop.Value:0.0} {_cardBottom.Value:0.0}";
+                string Places() => $"{Y(_title):0.0} " + string.Join(" ", _sections.Select(s => (FrameworkElement)s.Row).Concat(((StackPanel)ScrollOf(_playerPage).Content).Children.OfType<FrameworkElement>()).Select(c => $"{Y(c):0.0}+{c.ActualHeight:0.0}")) + $" {_cardTop.Value:0.0} {_cardBottom.Value:0.0}";
                 hub = new FakeGitHub { Tag = "v0.1.6.5" }; var late = TestUpdates(hub, NewTestFolder()); late.Now = () => hour; UseUpdates(late);
                 await LookForUpdates();
                 check("update: the first look comes three seconds after the start", FirstLook == TimeSpan.FromSeconds(3) && hub.Tried == 1 && !HasUpdate);
                 await LookForUpdates();
-                ShowPanel(); run(200); OpenPanel(Big.Settings); run(300);
+                ShowPanel(); run(200); OpenPanel(Big.Settings); run(300); bool dotless = !_sectionDot.IsVisible;
                 check("update: the settings do not ask while the answer is fresh", hub.Tried == 1);
                 OpenPanel(Big.None); run(300);
                 hub.Tag = "v0.1.7"; hour = hour.AddMinutes(6); hub.Hold = new TaskCompletionSource();
@@ -287,8 +287,8 @@ namespace EdgeMixer
                 hub.Hold.SetResult(); hub.Hold = null; await Until(() => HasUpdate);
                 var moved = new List<string>();
                 for (int i = 0; i < 40; i++) { Frame(1 / 60.0); UpdateLayout(); string now = Places(); if (now != before) moved.Add($"{i}: {now}"); }
-                check("update: opening the settings finds a version that came out after the start", waiting && _updateWhat.Text == "Доступна версия 0.1.7" && _updateButton.Word == "Посмотреть" && _updateButton.Main && _subPage == null && !_update.Untold);
-                check($"update: nothing in the open settings moves when it comes, frame by frame ({before}) " + string.Join(", ", moved.Take(2)), moved.Count == 0 && _rootScroll.ScrollableHeight < 0.5 && hub.Tried == 2);
+                check("update: opening the settings finds a version that came out after the start", waiting && dotless && _updateName.Text == "Hubby 0.1.7" && _sectionDot.IsVisible && _page == _playerPage && !_update.Untold);
+                check($"update: nothing in the open settings moves when it comes, frame by frame ({before}) " + string.Join(", ", moved.Take(2)), moved.Count == 0 && _sideView.ScrollableHeight < 0.5 && hub.Tried == 2);
                 OpenPanel(Big.None); Collapse(); run(300); TellUpdate(); run(60);
                 check("update: seen in the settings, it needs no drop", !_dropOut);
                 hub.Tag = "v0.1.8"; hour = hour.AddMinutes(20); await WakeUpdates(); run(120);
@@ -296,10 +296,10 @@ namespace EdgeMixer
                 FoldDrop(); run(300); hour = hour.AddHours(5); await LookForUpdates(); run(60);
                 check("update: a later look at the same version brings no drop", hub.Tried == 4 && !_dropOut);
                 SwitchUpdates(false); hour = hour.AddHours(9);
-                await LookForUpdates(); await WakeUpdates(); ShowPanel(); run(200); OpenPanel(Big.Settings); run(200);
+                await LookForUpdates(); await WakeUpdates(); ShowPanel(); run(200); OpenPanel(Big.Settings); OpenSection(_updatePage, false); run(200);
                 check("update: switched off neither the clock, sleep nor the settings ask", hub.Tried == 4 && _updateButton.Word == "Проверить");
                 click(Middle(_updateButton)); await Until(() => HasUpdate); run(5);
-                check("update: but the button asks, and what it finds stays", hub.Tried == 5 && _updateWhat.Text == "Доступна версия 0.1.8" && !_settings.CheckUpdates);
+                check("update: but the button asks, and what it finds stays", hub.Tried == 5 && _updateName.Text == "Hubby 0.1.8" && _goButton.IsVisible && !_settings.CheckUpdates);
                 OpenPanel(Big.None); Collapse(); run(300);
             }
             finally
@@ -394,20 +394,21 @@ namespace EdgeMixer
             check("cancel: and it can be downloaded after all", s.Step == UpdateStep.Installing && ran == 1);
         }
 
-        /// <summary>The first frame, the page with the list and its buttons. Begins folded and ends with the installer started and the settings open.</summary>
+        /// <summary>The section with the list and its buttons, and the dot in the column. Begins folded and ends with the installer started and the settings open.</summary>
         async Task UpdatePageChecks(Action<string, bool> check, Action<int> run, Action<Point> click, FakeGitHub hub, Func<Func<bool>, Task> until)
         {
             static bool Near(double a, double b, double e = 0.6) => Math.Abs(a - b) < e;
             Rect At(FrameworkElement el) => el.TransformToAncestor(_root).TransformBounds(new Rect(el.RenderSize));
             Point Mid(FrameworkElement el) { UpdateLayout(); var b = At(el); return new Point(b.X + b.Width / 2, b.Y + b.Height / 2); }
             static IEnumerable<T> Of<T>(DependencyObject d) where T : DependencyObject => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(d)).Select(i => VisualTreeHelper.GetChild(d, i)).SelectMany(c => (c is T t ? new[] { t } : Array.Empty<T>()).Concat(Of<T>(c)));
-            async Task Slid() { await Task.Delay(NavMs + 150); run(5); UpdateLayout(); }
+            async Task Slid() { await Task.Delay(SectionMs); run(5); UpdateLayout(); }
 
+            OpenSection(_playerPage, false);
             // the drop is there: a click on it goes straight to the version
             UseUpdates(TestUpdates(hub, NewTestFolder())); await _update.Check(); run(120); UpdateLayout();
             bool dropped = _dropOut; var narrow = new List<string>();
             click(new Point(Edge - _dropW + 20, _colCY.Value)); run(300); UpdateLayout();
-            check("page: a click on the drop opens the version itself", dropped && _big == Big.Settings && _subPage == _updatePage);
+            check("page: a click on the drop opens the version itself", dropped && _big == Big.Settings && _page == _updatePage);
             OpenPanel(Big.None); Collapse(); run(300);
             ShowNews(new News(new UpdateNews("0.1.7", false), IconKind.Download, "Hubby 0.1.7", "x", "x", false, false, null)); run(120); FoldDrop();
             for (int i = 0; i < 90; i++) { Frame(1 / 60.0); double beyond = Canvas.GetLeft(_light) + HandleLight.W - Edge; if (beyond > 0.01) narrow.Add($"{i}: {HandleW - 2 * beyond:0.0}"); }
@@ -415,10 +416,12 @@ namespace EdgeMixer
             run(200);
 
             ShowPanel(); run(200); OpenPanel(Big.Settings); await until(() => _update.Changes != null); run(300); UpdateLayout();
-            check("page: with a new version the settings open on it", _subPage == _updatePage && _title.Text == "Обновление" && _newName.Text == "Hubby 0.1.7" && _newWhat.Text == "Сейчас 0.1.6.5, скачать 3 МБ" && _navBack.IsVisible && _updateFeet.IsVisible && _updateFeet.Opacity == 1 && !_updateDot.IsVisible);
+            check("page: with a new version the settings open on it", _page == _updatePage && _title.Text == "Обновления" && _updateName.Text == "Hubby 0.1.7" && _updateWhat.Text == "Сейчас 0.1.6.5, скачать 3 МБ" && !_updateButton.IsVisible && _updateFeet.IsVisible && _updateFeet.Opacity == 1 && !_updateDot.IsVisible);
             var frame = (Border)((Grid)((Border)_updatePage).Child).Children[0]; var list = At(_changesView);
-            check($"page: the frame 63 high, the list 8 under it, 16 over the buttons' line, as wide as every frame ({frame.ActualHeight}, {list.Top - At(frame).Bottom:0.0}, {At(_updateFeet).Top - list.Bottom:0.0})", frame.ActualHeight == 63 && Near(list.Top - At(frame).Bottom, 8, 0.1) && Near(At(_updateFeet).Top - list.Bottom, 16, 0.1) && list.Left == At(frame).Left && list.Width == At(frame).Width && Near(list.Width, SettingsTotalW - PanelPadL - G));
-            check("page: the button in one line with the round one, 24 from the edge of the panel, 10 between them", Near(Mid(_goButton).Y, Mid(_navBack).Y, 0.1) && Near(Mid(_goButton).Y, Mid(_gear).Y, 0.1) && Near(At(_goButton).Left, Edge - SettingsTotalW + 24, 0.1) && Near(At(_laterButton).Left - At(_goButton).Right, 10, 0.1));
+            var dot = At(_sectionDot); var dotRow = At(_sections[0].Row);
+            check($"column: a blue dot of 8 at the end of the row, 12 from its edge ({dotRow.Right - dot.Right:0.0})", _sectionDot.IsVisible && _sectionDot.Fill == Theme.Accent && dot.Width == 8 && Near(dotRow.Right - dot.Right, 12, 0.1) && Near(dot.Top + dot.Bottom, dotRow.Top + dotRow.Bottom, 0.2) && At(_sections[0].Word).Right <= dot.Left - 7.9 && Access.Of(_sections[0].Row).Name() == "Обновления, Доступно обновление, выбрано");
+            check($"page: the frame of 63 and a row of 44, the list 8 under it, 16 over the buttons' line, as wide as every frame ({frame.ActualHeight}, {list.Top - At(frame).Bottom:0.0}, {At(_updateFeet).Top - list.Bottom:0.0})", frame.ActualHeight == 108 && Near(list.Top - At(frame).Bottom, 8, 0.1) && Near(At(_updateFeet).Top - list.Bottom, 16, 0.1) && list.Left == At(frame).Left && list.Width == At(frame).Width && Near(list.Width, SectionW));
+            check("page: the button in one line with the round one, in line with the frames, 10 between them", Near(Mid(_goButton).Y, Mid(_gear).Y, 0.1) && Near(At(_goButton).Left, list.Left, 0.1) && Near(At(_laterButton).Left - At(_goButton).Right, 10, 0.1));
             string Heads() => string.Join(", ", _changesHost.Children.OfType<StackPanel>().Select(h => string.Join(" ", h.Children.OfType<TextBlock>().Select(t => t.Text))));
             check("list: headings in the order of the file with the number of items, an empty block is left out: " + Heads(), Heads() == "Hubby 0.1.7, Новое 7, Изменилось 6, Исправлено 4, Hubby 0.1.6.6");
             var frames = _changesHost.Children.OfType<Border>().Where(b => b.Child is StackPanel).ToList(); var rows = Of<ABorder>(_changesHost).ToList();
@@ -432,7 +435,7 @@ namespace EdgeMixer
             }
             check("list: 24 over the title of a block, 8 under it, 5 to the words under a frame " + string.Join(", ", gaps), gaps.Count == 0);
             var titles = _changesHost.Children.OfType<StackPanel>().Select(h => (TextBlock)h.Children[0]).ToList();
-            check("list: the titles of blocks 15 Medium, the version over them bold, the number grey", titles.All(t => t.FontSize == 15 && t.Foreground == Theme.Text && t.FontWeight == (t.Text.StartsWith("Hubby") ? FontWeights.Bold : FontWeights.Medium) && Near(At(t).Left, At(_newName).Left, 0.1)) && _changesHost.Children.OfType<StackPanel>().Where(h => h.Children.Count > 1).All(h => ((TextBlock)h.Children[1]).Foreground == Theme.Value));
+            check("list: the titles of blocks 15 Medium, the version over them bold, the number grey", titles.All(t => t.FontSize == 15 && t.Foreground == Theme.Text && t.FontWeight == (t.Text.StartsWith("Hubby") ? FontWeights.Bold : FontWeights.Medium) && Near(At(t).Left, At(_updateName).Left, 0.1)) && _changesHost.Children.OfType<StackPanel>().Where(h => h.Children.Count > 1).All(h => ((TextBlock)h.Children[1]).Foreground == Theme.Value));
             check("list: the words under the last block are a caption", _changesHost.Children.OfType<TextBlock>().Single() is { Text: "Настройки останутся.", FontSize: Ui.FsFootnote } cap && cap.Foreground == Theme.Text2);
             bool Rounded() => _changesView.Clip is RectangleGeometry { RadiusX: 14, RadiusY: 14 } c && c.Rect == new Rect(_changesView.RenderSize);
             bool round = Rounded(); double shape = PanelNeeds;
@@ -442,26 +445,28 @@ namespace EdgeMixer
 
             // the keyboard
             _changesView.ScrollToTop(); UpdateLayout(); var stops = Stops();
-            check("page: the keyboard begins at the button and walks through the list", stops[0] == _goButton && stops[1] == _laterButton && stops.Skip(2).Take(19).SequenceEqual(rows) && stops.Contains(_navBack));
+            check("page: after the column the keyboard begins at the button and walks through the switch and the list", stops.Take(11).SequenceEqual(_sections.Select(s => s.Row)) && stops[11] == _goButton && stops[12] == _laterButton && System.Windows.Automation.AutomationProperties.GetName(stops[13]) == "Проверять обновления" && stops.Skip(14).Take(19).SequenceEqual(rows));
             check("page: a screen reader hears the words", Access.Of(_goButton).Name() == "Обновить, Hubby 0.1.7" && Access.Of(rows[0]).Name() == ((TextBlock)rows[0].Child).Text);
 
             // later
             click(Mid(_laterButton)); await Slid();
-            check("later: it leads to the first page", _subPage == null && _title.Text == "Настройки" && !_updateFeet.IsVisible && _update.Postponed);
-            check("frame: the version, what is new, a light button", _updateName.Text == "Hubby 0.1.6.5" && _updateWhat.Text == "Доступна версия 0.1.7" && _updateButton.Word == "Посмотреть" && _updateButton.Main && _updateButton.ActualHeight == 32);
-            var head = (Border)((StackPanel)_rootScroll.Content).Children[0]; var under = (Border)((StackPanel)_rootScroll.Content).Children[2];
-            check($"frame: the first one, 63 and a row of 44, 16 inside, 8 to the next ({head.ActualHeight})", head.ActualHeight == 108 && Near(At(_updateName).Left - At(head).Left, 16) && Near(At(head).Right - At(_updateButton).Right, 16) && Near(At(under).Top - At(head).Bottom, 8, 0.1));
+            check("later: it leads to the section used last, the dot stays", _page == _playerPage && _title.Text == "Плеер" && !_updateFeet.IsVisible && _update.Postponed && _sectionDot.IsVisible);
             OpenPanel(Big.None); run(300); OpenPanel(Big.Settings); run(300);
-            check("later: the settings open on their first page again", _subPage == null && HasUpdate);
+            check("later: the settings open on the section used last again", _page == _playerPage && HasUpdate && _sectionDot.IsVisible);
             double colour = Theme.Contrast(Theme.BtnFg.Color, Theme.BtnBg.Color);
-            click(Mid(_updateButton)); await Slid();
-            check("frame: its button opens the page", _subPage == _updatePage && _updateFeet.Opacity == 1);
+            click(Mid(_sections[0].Row)); await Slid();
+            check("column: its row opens the version, the buttons are there", _page == _updatePage && _updateFeet.Opacity == 1 && _goButton.IsVisible && _laterButton.IsVisible);
+            click(Mid(_sections[5].Row)); await Slid(); click(Mid(_sections[0].Row)); await Slid(); click(Mid(_laterButton)); await Slid();
+            check("later: from there to the section before", _page == _themePage);
             hub.Tag = "v0.1.8"; await _update.Check(); await until(() => _update.Changes?[0].Version.Build == 8); OpenPanel(Big.None); run(300); OpenPanel(Big.Settings); run(300);
-            check("later: for the next version the page comes again, with three versions " + Heads(), _subPage == _updatePage && _newName.Text == "Hubby 0.1.8" && Heads().StartsWith("Hubby 0.1.8, Новое 2, Hubby 0.1.7, Новое 7"));
+            check("later: for the next version the page comes again, with three versions " + Heads(), _page == _updatePage && _updateName.Text == "Hubby 0.1.8" && Heads().StartsWith("Hubby 0.1.8, Новое 2, Hubby 0.1.7, Новое 7"));
+            click(Mid(_sections[8].Row)); await Slid(); OpenPanel(Big.None); run(300); OpenPanel(Big.Settings); run(300);
+            check("later: by itself the page comes once for a version, also without the button", _page == _alertsPage && !_update.Postponed && _sectionDot.IsVisible);
+            OpenSection(_updatePage, false); run(5);
             hub.Tag = "v0.1.7"; await _update.Check(); await until(() => _update.Changes?[0].Version.Build == 7);
 
             // one version alone needs no name; without a list there is a link
-            hub.Ru = "## 0.1.7\n- a\n- b"; SetLanguage("en"); await until(() => _update.Changes != null && Heads().Contains("New")); bool english = Heads().Contains("New 7") && _title.Text == "Software update";
+            hub.Ru = "## 0.1.7\n- a\n- b"; SetLanguage("en"); await until(() => _update.Changes != null && Heads().Contains("New")); bool english = Heads().Contains("New 7") && _title.Text == "Updates";
             SetLanguage("ru"); await until(() => _update.Changes?.Count == 1); run(5); UpdateLayout();
             check("list: in every language but Russian the English file; one version without blocks is one frame", english && Heads() == "" && _changesHost.Children.Count == 1 && Of<ABorder>(_changesHost).Count() == 2);
             hub.Ru = null; SetLanguage("en"); await until(() => _update.Changes != null && Heads() != ""); SetLanguage("ru"); await until(() => _update.Changes?.Count == 0); run(5);
@@ -478,47 +483,47 @@ namespace EdgeMixer
             {
                 _settings.LeftEdge = atLeft; Placement(); SetLanguage(l); await until(() => _update.Changes != null); run(60); UpdateLayout();
                 string where = $"{l} {(atLeft ? "left" : "right")}";
-                Rect feet = At(_updateFeet), back = At(_navBack);   // _root itself is mirrored at the left edge, so this is one and the same for both
-                double fromRound = Math.Min(feet.Left, back.Left) - (Edge - SettingsTotalW), toBack = Math.Max(feet.Left, back.Left) - Math.Min(feet.Right, back.Right);
-                if (!Near(fromRound, 24, 0.1) || !Near(toBack, 16, 0.1)) places.Add($"{where} {fromRound:0.0} {toBack:0.0}");
+                Rect feet = At(_updateFeet), back = At(_gear);   // _root itself is mirrored at the left edge, so this is one and the same for both
+                double fromRound = feet.Left - (Edge - SettingsTotalW), toBack = back.Left - feet.Right;
+                if (!Near(fromRound, 234, 0.1) || toBack < 15.9) places.Add($"{where} {fromRound:0.0} {toBack:0.0}");
                 if (At(_goButton).Left < feet.Left - 0.1 || At(_laterButton).Right > feet.Right + 0.1 || At(_laterButton).Left < feet.Left - 0.1 || At(_goButton).Right > feet.Right + 0.1) places.Add(where + " buttons");
                 bool Upright(FrameworkElement e) { var m = e.TransformToAncestor(this); double way = m.Transform(new Point(10, 0)).X - m.Transform(new Point(0, 0)).X; return way > 0 == (e.FlowDirection == FlowDirection.LeftToRight); }
                 if (!Of<TextBlock>(_updatePage).Concat(Of<TextBlock>(_updateFeet)).Where(t => t.IsVisible).All(Upright)) places.Add(where + " mirrored letters");
                 var item = Of<ABorder>(_changesHost).First(); var words = (TextBlock)item.Child; double fromLeft = words.TransformToAncestor(this).TransformBounds(new Rect(words.RenderSize)).Left - item.TransformToAncestor(this).TransformBounds(new Rect(item.RenderSize)).Left;
                 if (!Near(fromLeft, 16, 0.1)) places.Add($"{where} item {fromLeft:0.0}");
-                Fits(_newName, "name"); _newWhat.Text = SizeText("0.10.17.15", long_); UpdateLayout(); Fits(_newWhat, "size"); if (atLeft) continue;
-                foreach (var step in new[] { UpdateStep.NotLoaded, UpdateStep.NotInstalled }) { _newWhat.Text = UpdateText(step, long_, 0); UpdateLayout(); Fits(_newWhat, step.ToString()); }
+                Fits(_updateName, "name"); _updateWhat.Text = SizeText("0.10.17.15", long_); UpdateLayout(); Fits(_updateWhat, "size"); if (atLeft) continue;
+                foreach (var step in new[] { UpdateStep.NotLoaded, UpdateStep.NotInstalled }) { _updateWhat.Text = UpdateText(step, long_, 0); UpdateLayout(); Fits(_updateWhat, step.ToString()); }
                 _goButton.Word = Loc.S("Повторить", "Try again"); UpdateLayout(); if (_goRow.DesiredSize.Width > feet.Width) tight.Add(l + " again");
                 _goRow.Visibility = Visibility.Collapsed; _loadRow.Visibility = _stopButton.Visibility = _loadRail.Visibility = Visibility.Visible; _loadWhat.Text = UpdateText(UpdateStep.Loading, long_, 148L << 20); UpdateLayout();
                 Fits(_loadWhat, "loading"); if (!Near(At(_stopButton).Width + Math.Abs(At(_loadWhat).Width) + 16, feet.Width, 1)) places.Add(where + " loading");
                 _stopButton.Visibility = _loadRail.Visibility = Visibility.Collapsed; _loadWhat.Text = UpdateText(UpdateStep.Installing, long_, 0); UpdateLayout(); if (_loadWhat.ActualHeight > 37) tight.Add(l + " installing");
                 ShowUpdate();
             }
-            check("page: 24 at the round side, 16 between the buttons and the way back, letters upright, every language and both edges " + string.Join(", ", places.Take(6)), places.Count == 0);
+            check("page: the buttons in line with the frames, 16 at least to the round one, letters upright, every language and both edges " + string.Join(", ", places.Take(6)), places.Count == 0);
             check("page: every state fits in every language " + string.Join(", ", tight), tight.Count == 0);
-            PopPage(false); tight.Clear(); var scrolls = new List<string>(); _settings.LeftEdge = false; Placement();
+            tight.Clear(); var scrolls = new List<string>(); _settings.LeftEdge = false; Placement();
             foreach (var l in Loc.Languages)
             {
                 SetLanguage(l.code); run(30); var at = new DateTime(2026, 12, 28, 22, 48, 0);
-                var said = new List<(string Text, bool View)> { (string.Format(Loc.S("Доступна версия {0}", "Version {0} is available"), long_.Name), true), (Loc.S("Проверяю", "Checking"), false), (Loc.S("Не проверено, нет соединения", "Not checked, no connection"), false), (Loc.S("Ещё не проверялось", "Not checked yet"), false),
+                var said = new List<(string Text, bool Offered)> { (SizeText("0.10.17.15", long_), true), (Loc.S("Проверяю", "Checking"), false), (Loc.S("Не проверено, нет соединения", "Not checked, no connection"), false), (Loc.S("Ещё не проверялось", "Not checked yet"), false),
                     (string.Format(Loc.S("Проверено {0}", "Checked on {0}"), at.ToString("d", Loc.Culture)), false), (string.Format(Loc.S("Последняя версия, проверено в {0}", "Latest version, checked at {0}"), at.ToString("t", Loc.Culture)), false), (string.Format(Loc.S("Проверено в {0}", "Checked at {0}"), at.ToString("t", Loc.Culture)), false) };
-                foreach (var step in new[] { UpdateStep.Loading, UpdateStep.Installing, UpdateStep.NotLoaded, UpdateStep.NotInstalled }) said.Add((UpdateText(step, long_, 148L << 20), true));
-                foreach (var (text, view) in said)
+                foreach (var step in new[] { UpdateStep.NotLoaded, UpdateStep.NotInstalled }) said.Add((UpdateText(step, long_, 0), true));
+                foreach (var (text, offered) in said)
                 {
-                    _updateWhat.Text = text; _updateButton.Visibility = text == UpdateText(UpdateStep.Installing, long_, 0) ? Visibility.Collapsed : Visibility.Visible; _updateButton.Word = view ? Loc.S("Посмотреть", "View") : Loc.S("Проверить", "Check"); UpdateLayout(); Fits(_updateWhat, "frame");
-                    if (_rootScroll.ScrollableHeight >= 0.5 || head.ActualHeight != 108) scrolls.Add($"{l.code} {_rootScroll.ExtentHeight:0.#} in {_rootScroll.ViewportHeight:0.#}");
+                    _updateWhat.Text = text; _updateButton.Visibility = offered ? Visibility.Collapsed : Visibility.Visible; UpdateLayout(); Fits(_updateWhat, "frame");
+                    if (frame.ActualHeight != 108 || !Near(PanelNeeds, 712)) scrolls.Add($"{l.code} {frame.ActualHeight:0.#} {PanelNeeds:0.#}");
                 }
                 if (Ui.Wanted(Ui.Styled(Loc.S("Доступно обновление", "Update available"), Ui.Style.Footnote, Theme.Text)).Width > DropTextMax) tight.Add(l.code + " drop");
             }
             check("frame: every state fits beside its button in every language " + string.Join(", ", tight), tight.Count == 0);
-            check($"frame: the first page needs no scrolling at 1080 and 125 %, every language and state ({PanelNeeds:0.#} in {MaxPanelH:0.#}) " + string.Join(", ", scrolls.Distinct().Take(4)), scrolls.Count == 0 && PanelNeeds <= MaxPanelH);
+            check($"frame: it stays as high as it is, the window too, at 1080 and 125 %, every language and state ({PanelNeeds:0.#} in {MaxPanelH:0.#}) " + string.Join(", ", scrolls.Distinct().Take(4)), scrolls.Count == 0 && PanelNeeds <= MaxPanelH);
             _testH = 1000; Placement(); SetLanguage("ru"); ShowUpdate(); run(100);
 
             // the two kinds of buttons in every theme
             int look = Theme.Current; var paints = new List<string>(); var weak = new List<string>();
             foreach (int theme in new[] { 0, 2, 3 })
             {
-                Theme.Apply(theme); Color ground = theme == 3 ? Ui.Mix(Colors.White, Colors.Black, GlassTint) : Theme.Bg.Color;   // glass over a white window: the worst there is
+                Theme.Apply(theme); Color ground = theme == 3 ? GlassOver(Colors.White, true) : Theme.Bg.Color;   // glass over a white window: the worst there is; with the blur it is lighter than without
                 Color On(Color under, Color c) => Ui.Mix(under, Color.FromRgb(c.R, c.G, c.B), c.A / 255.0);
                 paints.Add(string.Join(" ", new[] { Theme.BtnBg, Theme.BtnHover, Theme.BtnPress, Theme.BtnFg, Theme.SideBg, Theme.SideHover, Theme.SidePress }.Select(b => b.Color.ToString()[3..])));
                 foreach (var (fill, ink) in new[] { (Theme.BtnBg, Theme.BtnFg), (Theme.BtnHover, Theme.BtnFg), (Theme.BtnPress, Theme.BtnFg), (Theme.SideBg, Theme.Text), (Theme.SideHover, Theme.Text), (Theme.SidePress, Theme.Text) })
@@ -540,13 +545,16 @@ namespace EdgeMixer
             check("buttons: 32 high, 18 at the sides, 15 Medium, no outline; one that cannot be used is grey and does nothing: " + string.Join("; ", kinds), presses == 0 && kinds.SequenceEqual(new[] { "9A9A9A ACACAC 9A9A9A grey 32 18 16 15 Medium 0", "242424 292929 242424 grey 32 18 16 15 Medium 0" }));
 
             // the way through
-            OpenUpdatePage(false); run(5);
+            OpenSection(_updatePage, false); run(5);
             hub.Gate = new TaskCompletionSource(); click(Mid(_goButton)); await until(() => _update.Loaded > (hub.File.Length >> 2)); await Task.Delay(100); run(5); UpdateLayout();
             check($"page: a click downloads it, the bar follows ({_loadWhat.Text}, {_loadFill.Width:0.0} of {_loadRail.ActualWidth:0.0})", _update.Step == UpdateStep.Loading && _loadRail.IsVisible && _loadRail.ActualHeight == 4 && Near(_loadFill.Width, _loadRail.ActualWidth * _update.Loaded / hub.File.Length) && _loadFill.Width > 30 && !_goButton.IsVisible && !_laterButton.IsVisible && _loadWhat.Text == "Скачиваю, 1 из 3 МБ" && !_stopButton.Main && Near(Mid(_stopButton).Y, Mid(_gear).Y, 0.1));
+            click(Mid(_sections[1].Row)); await Slid(); long meanwhile = _update.Loaded; bool goesOn = _page == _playerPage && _update.Step == UpdateStep.Loading && !_updateFeet.IsVisible && _sectionDot.IsVisible;
+            click(Mid(_sections[0].Row)); await Slid();
+            check("page: another section does not stop the download, its bar is there on the way back", goesOn && _update.Step == UpdateStep.Loading && _update.Loaded >= meanwhile && _loadRail.IsVisible && _stopButton.IsVisible && _updateFeet.Opacity == 1);
             click(Mid(_stopButton)); await until(() => _update.Step == UpdateStep.Offered); run(5);
-            check("page: cancelled, it is offered as before", _goButton.IsVisible && _goButton.Word == "Обновить" && _laterButton.IsVisible && !_stopButton.IsVisible && _newWhat.Text == "Сейчас 0.1.6.5, скачать 3 МБ");
+            check("page: cancelled, it is offered as before", _goButton.IsVisible && _goButton.Word == "Обновить" && _laterButton.IsVisible && !_stopButton.IsVisible && _updateWhat.Text == "Сейчас 0.1.6.5, скачать 3 МБ");
             click(Mid(_goButton)); await until(() => _update.Loaded > (hub.File.Length >> 2)); hub.CutsOff = true; hub.Gate.SetResult(); hub.Gate = null; await until(() => _update.Step == UpdateStep.NotLoaded); run(5);
-            check("page: a broken download can be repeated", _newWhat.Text == "Не скачалось. Проверьте соединение" && _goButton.Word == "Повторить" && _goButton.IsVisible && _laterButton.IsVisible);
+            check("page: a broken download can be repeated", _updateWhat.Text == "Не скачалось. Проверьте соединение" && _goButton.Word == "Повторить" && _goButton.IsVisible && _laterButton.IsVisible);
             hub.CutsOff = false; string installer = null; _update.Launch = f => { installer = f; return true; };
             click(Mid(_goButton)); await until(() => installer != null); run(5);
             check("page: while it is installed there is nothing to press", _loadWhat.Text == "Устанавливаю, Hubby сейчас перезапустится" && !_goButton.IsVisible && !_stopButton.IsVisible && !_loadRail.IsVisible);
@@ -567,7 +575,7 @@ namespace EdgeMixer
                 OpenPanel(Big.Settings); await shot("offer-" + name, 900); _changesView.ScrollToVerticalOffset(150); await shot("scrolled-" + name, 300);
                 hub.Gate = new TaskCompletionSource(); _ = _update.Install(); await shot("loading-" + name, 700);
                 hub.CutsOff = true; hub.Gate.SetResult(); hub.Gate = null; await shot("failed-" + name, 500); hub.CutsOff = false;
-                PopPage(); await shot("view-" + name, 700); OpenUpdatePage(); await Task.Delay(500);
+                OpenSection(_playerPage); await shot("view-" + name, 700); OpenSection(_updatePage); await Task.Delay(500);
                 _update.Pause = TimeSpan.FromSeconds(2); _ = _update.Install(); await shot("installing-" + name, 1500); await Task.Delay(1500);
                 OpenPanel(Big.None); Collapse(); await Task.Delay(600);
                 File.WriteAllText(Path.Combine(dir, "update.json"), "{\"Installing\":\"0.1.7\"}");

@@ -67,7 +67,7 @@ namespace EdgeMixer
         {
             var saved = new Dictionary<string, string>(_settings.Hotkeys);
             var (tongue, side, look) = (Loc.Lang, _settings.LeftEdge, Theme.Current);
-            OpenPanel(Big.Settings); PushPage(_keysPage, "Горячие клавиши", "Keyboard shortcuts", false); run(150);
+            OpenPanel(Big.Settings); OpenSection(_keysPage, false); run(150);
             static List<Border> Caps(Border keysAt) => ((StackPanel)keysAt.Child).Children.OfType<Border>().ToList();
             Rect Seen(FrameworkElement el, Visual of) => el.TransformToAncestor(of).TransformBounds(new Rect(el.RenderSize));
             static string Read(IEnumerable<Border> caps) => string.Join(" ", caps.Select(c => c.Child is TextBlock t ? t.Text : c.Child is VectorIcon { Kind: IconKind.Windows } ? "Win" : "?"));
@@ -143,8 +143,10 @@ namespace EdgeMixer
             check($"five keys fit in ten languages at both edges, from left to right, 16 from the edge of the frame ({whole} names whole, {cut} run) " + string.Join("; ", off.Take(6)), off.Count == 0 && whole > cut);
 
             // a long name runs under the pointer
-            _settings.LeftEdge = side; Placement(); SetLanguage("es"); _settings.Hotkeys["up"] = FiveKeys; RepaintKeys(); run(5); UpdateLayout();
-            var (longRow, _, longWords) = KeyRowParts()[2];
+            _settings.LeftEdge = side; Placement(); _settings.Hotkeys["up"] = _settings.Hotkeys["down"] = FiveKeys;
+            // whichever language still has a name that is too long beside five keys
+            foreach (var l in Loc.Languages) { SetLanguage(l.code); RepaintKeys(); run(5); UpdateLayout(); if (KeyRowParts().Any(k => k.words.Children[0] is Marquee)) break; }
+            var (longRow, _, longWords) = KeyRowParts().FirstOrDefault(k => k.words.Children[0] is Marquee) is { words: not null } one ? one : KeyRowParts()[2];
             var runner = longWords.Children[0] as Marquee;
             run(120); bool still = runner?.Offset == 0;
             PointAt(longRow, true); run(120); bool ran = runner?.Offset > 0; PointAt(longRow, false); run(60);
@@ -163,7 +165,7 @@ namespace EdgeMixer
             check("an action without keys says so, without a keycap", none.keysAt.Child is TextBlock { Text: "Нет" } && Access.Of(none.row).Name() == "Микрофон, Нет" && Math.Abs(none.row.ActualWidth - Seen(none.keysAt, none.row).Right - 16) < 0.1);
 
             _settings.Hotkeys.Clear(); foreach (var kv in saved) _settings.Hotkeys[kv.Key] = kv.Value;
-            SetLanguage(tongue); RepaintKeys(); PopPage(); OpenPanel(Big.None); run(150);
+            SetLanguage(tongue); RepaintKeys(); OpenPanel(Big.None); run(150);
         }
 
         /// <summary>--snapshot …\\keys-test: only the checks of this file, in a few seconds; the report is report.txt in the folder.</summary>
@@ -190,11 +192,11 @@ namespace EdgeMixer
                 _settings.Hotkeys.Clear();
                 foreach (var (id, keys) in new[] { ("panel", "Win+Alt+Oem3"), ("up", FiveKeys), ("down", FiveKeys), ("mute", ""), ("output", "Ctrl+Alt+Space") }) _settings.Hotkeys[id] = keys;
                 _hotkeyFailed.Clear(); _hotkeyFailed.Add(1); _hotkeyFailed.Add(3); RepaintKeys();
-                OpenPanel(Big.Settings); PushPage(_keysPage, "Горячие клавиши", "Keyboard shortcuts", false);
+                OpenPanel(Big.Settings); OpenSection(_keysPage, false);
                 PointAt(KeyRowParts()[0].row, true); await shot("many-" + at, 900); PointAt(KeyRowParts()[0].row, false);
                 _settings.Hotkeys.Clear(); _settings.Hotkeys["mute"] = "Ctrl+Shift+Up"; _settings.Hotkeys["output"] = "Ctrl+OemComma"; _hotkeyFailed.Clear();
                 StartRecording(1); await shot("usual-" + at, 300); StopRecording();
-                PopPage(false); OpenPanel(Big.None); await Task.Delay(500);
+                OpenPanel(Big.None); await Task.Delay(500);
             }
         }
     }

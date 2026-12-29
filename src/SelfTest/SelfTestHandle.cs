@@ -75,12 +75,12 @@ namespace EdgeMixer
                 {
                     Theme.WindowsContrast = () => theme == Theme.Contrasty; SetTheme(theme == Theme.Contrasty ? 0 : theme); FollowWindows(); SetLanguage(lang);
                     _settings.WaveColor = theme == 2 ? "lime" : theme == 3 ? PlayerColor : "white"; _settings.WaveWithMusic = lang != "de"; _syncColors();
-                    OpenPanel(Big.Settings); PushPage(_themePage, "Тема", "Theme", false); await shot($"page-{lang}-{theme}", 700);
+                    OpenPanel(Big.Settings); OpenSection(_themePage, false); await shot($"page-{lang}-{theme}", 700);
                     OpenPanel(Big.None); await Task.Delay(400);
                 }
             _settings.WaveWithMusic = true; Theme.WindowsContrast = () => false; FollowWindows(); SetLanguage("ru"); SetTheme(0);
-            _settings.LeftEdge = true; Placement(); OpenPanel(Big.Settings); PushPage(_themePage, "Тема", "Theme", false); await shot("page-left", 700);
-            PopPage(false); PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown", false); await shot("buttons-left", 700); OpenPanel(Big.None);
+            _settings.LeftEdge = true; Placement(); OpenPanel(Big.Settings); OpenSection(_themePage, false); await shot("page-left", 700);
+            OpenSection(_buttonsPage, false); await shot("buttons-left", 700); OpenPanel(Big.None);
             Application.Current.Shutdown();
         }
 
@@ -269,7 +269,7 @@ namespace EdgeMixer
             Theme.Apply(look); ShowPlayer(null, null);
 
             // the settings
-            Expand(); for (int i = 0; i < 100; i++) Frame(Tick); OpenPanel(Big.Settings); PushPage(_themePage, "Тема", "Theme", false); for (int i = 0; i < 200; i++) Frame(Tick); UpdateLayout();
+            Expand(); for (int i = 0; i < 100; i++) Frame(Tick); OpenPanel(Big.Settings); OpenSection(_themePage, false); for (int i = 0; i < 200; i++) Frame(Tick); UpdateLayout();
             void Press(FrameworkElement el) => Access.Of(el).Press();
             string wasLang = Loc.Lang; SetLanguage("ru"); _settings.WaveColor = "white"; _syncColors(); UpdateLayout();
             double Middle(FrameworkElement el) => el.TranslatePoint(new Point(el.ActualWidth / 2, 0), _colorRow.Parent as UIElement).X;

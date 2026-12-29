@@ -145,12 +145,12 @@ namespace EdgeMixer
                 string at = look == 0 ? "-dark" : "-glass";
                 SetTheme(look); await Task.Delay(300);
                 OpenPanel(Big.Settings); await Still("settings" + at, 1000);
-                var rows = ShowRows(_rootPage).Where(r => r.IsVisible).ToList();
+                var rows = _sections.Select(s => s.Row).Skip(1).ToList();
                 PointAt(rows[1], true); await Still("settings-hover" + at, 400);
                 rows[1].RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent });
                 if (look == 0) await Still("settings-press" + at, 400);   // on glass a pressed row looks like one under the pointer
                 Ptr.Held = null; rows[1].RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.LostMouseCaptureEvent }); PointAt(rows[1], false);
-                ResetHidden(); PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown"); await Still("buttons" + at, 900); PopPage(); await Task.Delay(400);
+                OpenSection(_buttonsPage); await Still("buttons" + at, 900); OpenSection(_playerPage); await Task.Delay(400);
                 OpenPanel(Big.Mixer); await Still("mixer" + at, 1200);
                 OpenPanel(Big.Devices); await Still("devices" + at, 1500);
                 OpenPanel(Big.None); await Task.Delay(500);
@@ -209,7 +209,7 @@ namespace EdgeMixer
             if (what is "row" or "switch" or "hidden")
             {
                 OpenPanel(Big.Settings); await Task.Delay(1500);
-                if (what != "row") { ResetHidden(); PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown", false); await Task.Delay(1500); }
+                if (what != "row") { OpenSection(_buttonsPage, false); await Task.Delay(1500); }
             }
             else if (what == "volume") { SetHovered(ItemOf(ShowApp("Google Chrome"))); await Task.Delay(2500); }
             else { var song = ShowApp("Spotify"); ShowPlayer(ShowTrack(tongue), song); await Task.Delay(500); SyncItems(); SetHovered(ItemOf(song)); await Task.Delay(3500); }
@@ -222,11 +222,11 @@ namespace EdgeMixer
 
             if (what == "row")
             {
-                var rows = ShowRows(_rootPage).Where(r => r.IsVisible).ToList();
-                var target = rows[1];
-                moves.Add((0.3, 0.9, () => On(rows[4]))); moves.Add((1.1, 1.7, () => On(target)));
+                var rows = _sections.Select(s => s.Row).ToList();   // begins and ends on "Плеер"
+                var target = rows[4];
+                moves.Add((0.3, 0.9, () => On(rows[7]))); moves.Add((1.1, 1.7, () => On(target)));
                 Press(2.1);
-                moves.Add((3.0, 3.6, () => On(_navBack))); Press(3.8);
+                moves.Add((3.0, 3.6, () => On(rows[1]))); Press(3.8);
                 moves.Add((4.5, 5.2, () => away));
                 seconds = 5.6;
             }
