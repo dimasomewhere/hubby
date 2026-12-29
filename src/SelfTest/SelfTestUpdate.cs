@@ -19,10 +19,12 @@ namespace EdgeMixer
         public string Tag = "v0.1.7", Digest, Name, Url, Extra = "";
         public byte[] File = Enumerable.Range(0, 3 << 20).Select(i => (byte)(i * 31 >> 3)).ToArray(), Sent;
         public bool Offline, Empty, CutsOff;
-        public int Asked, Loads;
+        public int Asked, Loads, Tried;
         public readonly List<string> Bad = new List<string>();
         /// <summary>The file waits here after its first part.</summary>
         public TaskCompletionSource Gate;
+        /// <summary>The answer about the latest version waits here.</summary>
+        public TaskCompletionSource Hold;
 
         public string Json()
         {
@@ -31,8 +33,9 @@ namespace EdgeMixer
             return $$"""{"tag_name":"{{Tag}}",{{Extra}}"assets":[{"name":"notes.txt","size":3,"digest":null,"browser_download_url":"https://github.com/x"},{"name":"{{name}}","size":{{File.Length}},"digest":"{{sum}}","browser_download_url":"{{url}}"}]}""";
         }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
         {
+            if (request.RequestUri.Host == "api.github.com") { Tried++; if (Hold != null) await Hold.Task; }
             if (request.RequestUri.Scheme != "https" || request.Headers.Authorization != null || request.Headers.UserAgent.ToString() != "Hubby") Bad.Add(request.RequestUri.ToString());
             if (Offline) throw new HttpRequestException("offline");
             var answer = new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request };
@@ -43,7 +46,7 @@ namespace EdgeMixer
                 answer.Content = new StringContent(Empty ? "{}" : Json());
             }
             else { Loads++; answer.Content = new StreamContent(new Slow(this)); }
-            return Task.FromResult(answer);
+            return answer;
         }
 
         sealed class Slow : MemoryStream
@@ -99,11 +102,42 @@ namespace EdgeMixer
             hub = new FakeGitHub { Offline = true };
             var s = TestUpdates(hub, NewTestFolder());
             await s.Check();
-            check("update: without a network nothing is shown and it asks again", s.Step == UpdateStep.None && s.Checked == null && s.Due);
+            check("update: without a network nothing is shown", s.Step == UpdateStep.None && s.Checked == null);
             hub.Offline = false; hub.Empty = true; await s.Check();
             check("update: a repository without releases is no failure", s.Step == UpdateStep.None && s.Checked != null && !s.Due);
-            var clock = DateTime.Now; s.Now = () => clock.AddHours(23); bool early = s.Due; s.Now = () => clock.AddHours(25);
-            check("update: once a day", !early && s.Due);
+
+            // when it asks: a clock of its own, and an answer that came or did not
+            var clock = new DateTime(2026, 1, 2, 3, 4, 5);
+            UpdateService Clocked(FakeGitHub h) { var u = TestUpdates(h, NewTestFolder()); u.Now = () => clock; return u; }
+            bool After(TimeSpan wait, Func<bool> due) { clock += wait - TimeSpan.FromSeconds(1); bool early = due(); clock += TimeSpan.FromSeconds(1); return !early && due(); }
+            TimeSpan Min(double n) => TimeSpan.FromMinutes(n);
+            hub = new FakeGitHub(); s = Clocked(hub);
+            check("update: a start always asks, also with a fresh answer from the last run", s.Due && s.DueInSettings);
+            await s.Check();
+            check("update: every four hours", !s.Due && After(Min(240), () => s.Due));
+            hub = new FakeGitHub { Offline = true }; s = Clocked(hub); var waits = new List<bool>();
+            foreach (double n in new[] { 1, 5, 60, 60 }) { await s.Check(); waits.Add(After(Min(n), () => s.Due)); }
+            check("update: without an answer again after a minute, five, then every hour " + string.Join(" ", waits), waits.All(w => w));
+            hub.Offline = false; await s.Check(); bool calm = After(Min(240), () => s.Due);
+            hub.Offline = true; await s.Check();
+            check("update: an answer starts the waits anew", calm && After(Min(1), () => s.Due));
+            hub = new FakeGitHub(); s = Clocked(hub); await s.Check();
+            bool five = After(Min(5), () => s.DueInSettings); hub.Offline = true; await s.Check();
+            check("update: the settings ask five minutes after an answer, a minute after none", five && After(Min(1), () => s.DueInSettings));
+            hub.Offline = false; await s.Check(); clock += Min(10); bool before = s.Due; s.Woke();
+            check("update: after sleep it asks at once", !before && s.Due);
+            await s.Check(); s.Woke();
+            check("update: but not twice for one awakening", !s.Due);
+            hub.Offline = true; clock += Min(240); await s.Check(); clock += Min(5); await s.Check(); s.Woke(); await s.Check();
+            check("update: after sleep the waits start anew", After(Min(1), () => s.Due));
+            clock -= Min(600);
+            check("update: a clock that was set back does not stop it", s.Due && s.DueInSettings);
+            hub = new FakeGitHub { Hold = new TaskCompletionSource() }; s = Clocked(hub);
+            var one = s.Check(); var two = s.Check(); bool single = hub.Tried == 1 && !s.Due && !s.DueInSettings; hub.Hold.SetResult(); await one; await two;
+            check("update: one question at a time", single && hub.Tried == 1 && s.Step == UpdateStep.Offered);
+            hub = new FakeGitHub(); s = Clocked(hub); s.On = false; bool silent = true;
+            for (int i = 0; i < 4; i++) { silent &= !s.Due && !s.DueInSettings; s.Woke(); silent &= !s.Due && !s.DueInSettings; await s.Check(); clock += Min(300); }
+            check("update: switched off nothing asks, however long, not after sleep either", silent && hub.Tried == 0);
 
             // switched off
             hub = new FakeGitHub(); s = TestUpdates(hub, NewTestFolder()); s.On = false; await s.Check();
@@ -135,7 +169,7 @@ namespace EdgeMixer
             check("update: nothing is downloaded before the button is pressed", hub.Loads == 0 && started == null);
             await s.Install();
             check("update: downloaded, compared, started, then the program closes", steps.SequenceEqual(new[] { UpdateStep.Offered, UpdateStep.Loading, UpdateStep.Installing }) && same && left == 1 && Path.GetFileName(started) == "Hubby-0.1.7-x64-setup.exe");
-            check("update: the installer runs without a window and knows what to open again", UpdateService.Arguments(@"C:\a b\EdgeMixer.exe").SequenceEqual(new[] { "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", @"/HUBBYUPDATE=C:\a b\EdgeMixer.exe" }));
+            check("update: the installer runs without a window and knows what to open again", UpdateService.Arguments(@"C:\a b\Hubby.exe").SequenceEqual(new[] { "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", @"/HUBBYUPDATE=C:\a b\Hubby.exe" }));
             var next = TestUpdates(hub, dir, new Version(0, 1, 7));
             check("update: the new version knows it is new, the installer is deleted", next.JustUpdated && Files(dir) == 0);
             next.Greeted();
@@ -192,14 +226,14 @@ namespace EdgeMixer
                 _settings.LeftEdge = false; Placement(); SetLanguage("ru"); run(60);
                 ShowPanel(); run(200);
                 check("update: the panel opens: the drop does not go on at the devices button", _told == null && !_drop.IsVisible);
-                check("update: a blue dot on the ring of the gear, the ring is cut around it", _updateDot.IsVisible && ((SolidColorBrush)_updateDot.Fill).Color == Theme.ToggleOn.Color && _updateDot.Width == 10 && _gearBase.Clip == LowCut && _dotSize == 1);
+                check("update: a blue dot on the ring of the gear, the ring is cut around it", _updateDot.IsVisible && ((SolidColorBrush)_updateDot.Fill).Color == Theme.Accent.Color && _updateDot.Width == 10 && _gearBase.Clip == LowCut && _dotSize == 1);
                 Collapse(); run(300); TellUpdate(); run(60);
                 check("update: the drop comes once for a version", !_dropOut);
 
                 ShowPanel(); run(200); OpenPanel(Big.Settings); run(300); UpdateLayout();
                 var frame = (Border)_updateTop.Children[0]; var second = ((StackPanel)_rootScroll.Content).Children.OfType<Border>().First();
                 double Y(FrameworkElement el) => el.TranslatePoint(new Point(), _root).Y;
-                check($"update: the first frame of the settings, 63 high, 16 to the next one ({frame.ActualHeight}, {Y(second) - Y(frame) - UpdateH:0.0}, {_rootScroll.ScrollableHeight:0.0})", _updateTop.IsVisible && frame.ActualHeight == 63 && Near(Y(second) - Y(frame) - UpdateH, 16, 0.1) && _rootScroll.ScrollableHeight < 0.5);
+                check($"update: the first frame of the settings, 63 high, 8 to the next one ({frame.ActualHeight}, {Y(second) - Y(frame) - UpdateH:0.0}, {_rootScroll.ScrollableHeight:0.0})", _updateTop.IsVisible && frame.ActualHeight == 63 && Near(Y(second) - Y(frame) - UpdateH, 8, 0.1) && _rootScroll.ScrollableHeight < 0.5);
                 check("update: 16 inside the frame, a button of 28", Near(_updateName.TranslatePoint(new Point(), frame).X, 16) && Near(frame.ActualWidth - _updateButton.TranslatePoint(new Point(_updateButton.ActualWidth, 0), frame).X, 16) && _updateButton.ActualHeight == 28);
                 check("update: the frame says what and how much", _updateWhat.Text == "Доступно обновление, 3 МБ" && _updateGo.Text == "Обновить" && !_updateBar.IsVisible && Access.Of(_updateButton).Name() == "Обновить, Hubby 0.1.7");
                 check("update: the dot leaves while the gear is an arrow", !_updateDot.IsVisible && _gearBase.Clip == null);
@@ -257,7 +291,7 @@ namespace EdgeMixer
                 // off, on, and the first start of the new version
                 UseUpdates(TestUpdates(hub, dir = NewTestFolder())); await _update.Check(); run(100);
                 double tall = PanelNeeds; SwitchUpdates(false); run(100);
-                check("update: switched off, the frame leaves", !_updateTop.IsVisible && Near(tall - PanelNeeds, 79) && !_settings.CheckUpdates);
+                check("update: switched off, the frame leaves", !_updateTop.IsVisible && Near(tall - PanelNeeds, 71) && !_settings.CheckUpdates);
                 int asked = hub.Asked; SwitchUpdates(true); await Until(() => hub.Asked > asked && HasUpdate); run(100);
                 check("update: switched on it asks at once", _updateTop.IsVisible && _settings.CheckUpdates);
                 OpenPanel(Big.None); Collapse(); run(300);
@@ -266,6 +300,36 @@ namespace EdgeMixer
                 bool greeted = _dropOut && _dropName.Text == "Hubby 0.1.7" && _dropWhat.Text == "Обновлено" && ((VectorIcon)_dropIcon.Children[0]).Kind == IconKind.Check;
                 FoldDrop(); run(300); TellUpdate(); run(30);
                 check("update: after it a drop with a check mark, once, and no dot", greeted && !_dropOut && !_updateDot.IsVisible);
+
+                // a version that comes out while Hubby runs
+                var hour = new DateTime(2026, 1, 2, 3, 4, 5);
+                hub = new FakeGitHub { Tag = "v0.1.6.5" }; var late = TestUpdates(hub, NewTestFolder()); late.Now = () => hour; UseUpdates(late);
+                await LookForUpdates();
+                check("update: the first look comes three seconds after the start", FirstLook == TimeSpan.FromSeconds(3) && hub.Tried == 1 && !HasUpdate);
+                await LookForUpdates();
+                ShowPanel(); run(200); OpenPanel(Big.Settings); run(300);
+                check("update: the settings do not ask while the answer is fresh", hub.Tried == 1);
+                double bare = PanelNeeds; OpenPanel(Big.None); run(300);
+                hub.Tag = "v0.1.7"; hour = hour.AddMinutes(6); hub.Hold = new TaskCompletionSource();
+                OpenPanel(Big.Settings); run(300); UpdateLayout();
+                bool waiting = hub.Tried == 2 && !_updateTop.IsVisible;
+                hub.Hold.SetResult(); hub.Hold = null; await Until(() => HasUpdate); run(300); UpdateLayout();
+                check("update: opening the settings finds a version that came out after the start", waiting && _updateTop.IsVisible && _updateName.Text == "Hubby 0.1.7" && !_update.Untold);
+                string Places() => string.Join(" ", ((StackPanel)_rootScroll.Content).Children.OfType<FrameworkElement>().Select(c => $"{Y(c) - Y(_updateTop):0.0}+{c.ActualHeight:0.0}")) + $" {_rootScroll.ScrollableHeight:0.0} {PanelNeeds:0.0} {_cardTop.Value:0.0} {_cardBottom.Value:0.0}";
+                string came = Places(); double grown = PanelNeeds - bare;
+                OpenPanel(Big.None); run(300); OpenPanel(Big.Settings); run(300); UpdateLayout();
+                string stood = Places();
+                check($"update: the frame that comes into the open settings stands as if it had been there ({came} | {stood})", came == stood && Near(grown, 71) && _rootScroll.ScrollableHeight < 0.5 && hub.Tried == 2);
+                OpenPanel(Big.None); Collapse(); run(300); TellUpdate(); run(60);
+                check("update: seen in the settings, it needs no drop", !_dropOut);
+                hub.Tag = "v0.1.8"; hour = hour.AddMinutes(20); await WakeUpdates(); run(120);
+                check("update: after sleep the next version comes with its drop", hub.Tried == 3 && _dropOut && _dropName.Text == "Hubby 0.1.8");
+                FoldDrop(); run(300); hour = hour.AddHours(5); await LookForUpdates(); run(60);
+                check("update: a later look at the same version brings no drop", hub.Tried == 4 && !_dropOut);
+                SwitchUpdates(false); hour = hour.AddHours(9);
+                await LookForUpdates(); await WakeUpdates(); ShowPanel(); run(200); OpenPanel(Big.Settings); run(200);
+                check("update: switched off neither the clock, sleep nor the settings ask", hub.Tried == 4 && !_updateTop.IsVisible);
+                OpenPanel(Big.None); Collapse(); run(300);
             }
             finally
             {
@@ -294,6 +358,8 @@ namespace EdgeMixer
                 File.WriteAllText(Path.Combine(dir, "update.json"), "{\"Installing\":\"0.1.7\"}");
                 UseUpdates(TestUpdates(new FakeGitHub { Empty = true }, dir, new Version(0, 1, 7))); TellUpdate(); await shot("done-" + name, 900); FoldDrop();
                 await _update.Check(); await Task.Delay(400); Expand(); await Task.Delay(400); OpenPanel(Big.Settings); await shot("plain-" + name, 900); OpenPanel(Big.None);
+                var quiet = new FakeGitHub { File = hub.File, Empty = true }; UseUpdates(TestUpdates(quiet, NewTestFolder())); await _update.Check(); await Task.Delay(400); OpenPanel(Big.Settings); await Task.Delay(700);
+                quiet.Empty = false; await _update.Check(); await shot("arrived-" + name, 900); OpenPanel(Big.None);
             }
         }
     }
