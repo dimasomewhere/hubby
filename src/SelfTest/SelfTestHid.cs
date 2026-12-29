@@ -34,9 +34,9 @@ namespace EdgeMixer
                 var line = Script.FirstOrDefault(s => said.StartsWith(s.Ask, StringComparison.OrdinalIgnoreCase));
                 if (Script.Count == 0) return false;
                 var to = Beside ?? this;
-                to.Answers = line.Answer == null ? Array.Empty<byte[]>() : new[] { Bytes(line.Answer) };
+                to.Answers = line.Answer == null ? Array.Empty<byte[]>() : line.Answer.Split('|').Select(Bytes).ToArray();
                 to._next = 0;
-                if (Feature > 0) _feature = line.Answer == null ? report : Pad(Bytes(line.Answer));
+                if (Feature > 0) _feature = line.Answer == null ? report : Pad(to.Answers[0]);
                 return true;
             }
             byte[] Pad(byte[] a) { Array.Resize(ref a, Math.Max(a.Length, Feature)); return a; }
@@ -231,9 +231,11 @@ namespace EdgeMixer
             check("charge over HID: nothing from an empty field, nor from a maker with a source of its own", hid.Read() == "" && hid.Told.Count == 0);
 
             CompXChecks(check);
+            G435Checks(check);
             BrandChecks(check);
             MiceAndBoardChecks(check);
             HeadsetAndPadChecks(check);
+            HubChecks(check);
 
             var twice = BatteryService.Together(new[] { new List<BatteryDevice> { new BatteryDevice { Name = "vxe r1 pro", Percent = 50 } }, new List<BatteryDevice> { new BatteryDevice { Name = "VXE R1 PRO", Percent = 64 }, new BatteryDevice { Name = "b", Percent = 1 } } });
             check("charge over HID: a name that G HUB has listed already is not shown twice", twice.Count == 2 && twice[0].Percent == 50);

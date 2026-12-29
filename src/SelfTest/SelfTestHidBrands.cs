@@ -48,7 +48,7 @@ namespace EdgeMixer
             check("charge, Logitech: a headset by its voltage", g.Read() == "Logitech G633 / G635 / G733 / G933 / G935 60");
             g = One(logi, 0x0AB5, 0xFF43, 0x0202, 3, 20, ("11 FF 08 0A", "11 FF 08 0A 0F 0A 01")); g.Reader.GHubRuns = () => true;
             check("charge, Logitech: nothing is sent while G HUB runs", g.Read() == "" && g.Ports[0].Asked.Count == 0);
-            check("charge, Logitech: the G435 is never asked", HidBattery.Models.All(m => m.Vendor != logi || m.Product != 0x0ACB));
+            check("charge, Logitech: the G435 is not asked like the others", HidBattery.Models.All(m => m.Vendor != logi || m.Product != 0x0ACB));
             FakeHid Plus(params (string, string)[] script)
             {
                 var h = new FakeHid();
