@@ -36,6 +36,8 @@ namespace EdgeMixer
 
     internal interface IHidLink : IDisposable
     {
+        /// <summary>False: it was opened for reading or for the feature reports only.</summary>
+        bool MayWrite { get; }
         /// <summary>False if this collection does not take the report.</summary>
         bool Write(byte[] report);
         /// <summary>The next report with its number in byte 0, null when the time is over.</summary>
@@ -628,6 +630,8 @@ namespace EdgeMixer
                     report[0] = number;
                     return HidD_GetInputReport(_h, report, report.Length) ? report : null;
                 }
+
+                public bool MayWrite => _may == FileAccess.ReadWrite;
 
                 public bool Write(byte[] report)
                 {

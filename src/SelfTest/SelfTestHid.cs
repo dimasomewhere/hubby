@@ -46,6 +46,7 @@ namespace EdgeMixer
             public readonly List<byte[]> Asked = new List<byte[]>();
             int _next;
             public IHidLink Open(bool features) { _next = 0; return this; }
+            public bool MayWrite => true;
             public bool Write(byte[] report) { if (Fails) throw new InvalidOperationException("driver"); if (Refuses) return false; Asked.Add(report); if (!Scripted(report)) _next = 0; return true; }
             public byte[] Read(TimeSpan wait) => _next < Answers.Length ? Answers[_next++] : null;
             public void Dispose() { }
