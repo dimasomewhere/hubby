@@ -55,9 +55,10 @@ namespace EdgeMixer
         public static readonly FontFamily Display = Text;
         public static readonly FontFamily Icons = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
 
-        // type scale: four text styles for the whole app (Geist, sizes and line heights in px)
+        // type scale: five text styles for the whole app (Geist, sizes and line heights in px)
         //   Heading  — "Настройки", the hover-card title:            15 Bold,     line 28
-        //   Section  — "Отображение кнопок":                         15 Bold,     line 20
+        //   Section  — a name in a frame or a drop, "Hubby 0.1.9":  15 Bold,     line 20
+        //   Block    — the title over a frame, "Внешний вид":       15 Medium,   line 20 (see OverlayWindow.BlockTitle)
         //   Body     — rows, values, device and window names:        15 Regular,  line 20
         //   Footnote — explanations ("В панели видны…"), grey:      13 Regular,  line 18
         public const double FsHeading = 15, LhHeading = 28;
@@ -77,7 +78,7 @@ namespace EdgeMixer
             TextOptions.SetTextHintingMode(root, TextHintingMode.Fixed);
         }
 
-        public enum Style { Heading, Section, Body, Footnote }
+        public enum Style { Heading, Section, Block, Body, Footnote }
 
         /// <summary>A text block in one of the app text styles; the line height is fixed (block line height).</summary>
         public static TextBlock Styled(string text, Style style, Brush fg)
@@ -86,6 +87,7 @@ namespace EdgeMixer
             {
                 Style.Heading => (FsHeading, LhHeading, Strong),
                 Style.Section => (FsSection, LhSection, Strong),
+                Style.Block => (FsSection, LhSection, Medium),
                 Style.Footnote => (FsFootnote, LhFootnote, FontWeights.Normal),
                 _ => (FsBody, LhBody, FontWeights.Normal),
             };
@@ -112,7 +114,7 @@ namespace EdgeMixer
         /// Hover highlight for text: the brush brightens/dims over 150 ms ("ease"), retargeting from its current
         /// colour if the pointer comes and goes quickly. Without animation it switches at once (theme changes).
         /// </summary>
-        public static void FadeInk(SolidColorBrush b, Color to, bool animate)
+        public static void FadeInk(SolidColorBrush b, Color to, bool animate, int ms = 150)
         {
             if (!animate)
             {
@@ -121,7 +123,7 @@ namespace EdgeMixer
                 return;
             }
             var a = new ColorAnimationUsingKeyFrames();
-            a.KeyFrames.Add(new SplineColorKeyFrame(to, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(150)), HoverEase));
+            a.KeyFrames.Add(new SplineColorKeyFrame(to, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms)), HoverEase));
             b.BeginAnimation(SolidColorBrush.ColorProperty, a, HandoffBehavior.SnapshotAndReplace);
         }
 
@@ -243,6 +245,59 @@ namespace EdgeMixer
         {
             x = Math.Clamp(x, 0, 1);
             return x * x * (3 - 2 * x);
+        }
+    }
+
+    /// <summary>A button with a word on it, a capsule of 32 without an outline. There are two kinds: the main one is light, the second one dark
+    /// (<see cref="Theme.BtnBg"/>, <see cref="Theme.SideBg"/>).</summary>
+    sealed class TextButton : ABorder
+    {
+        readonly TextBlock _word = Ui.CenterIn(Ui.T("", Ui.FsBody, Theme.BtnFg, Ui.Medium));
+        Lighting _light;
+        bool _main, _usable = true;
+
+        public TextButton(bool main, Action click)
+        {
+            Height = Dim.TextButton;
+            CornerRadius = new CornerRadius(Dim.TextButton / 2);
+            Padding = new Thickness(Dim.TextButtonPad, 0, Dim.TextButtonPad, 0);
+            VerticalAlignment = VerticalAlignment.Center;
+            HorizontalAlignment = HorizontalAlignment.Left;
+            Child = _word;
+            _main = main;
+            Ui.Click(this, () => { if (_usable) click(); }, Ui.Lights(this, l => { _light = l; Paint(); }, () => _usable));
+            var a = Access.Of(this);
+            a.Radius = Dim.TextButton / 2;
+            a.Enabled = () => _usable;
+            a.Name = () => Word;
+            Paint();
+        }
+
+        public string Word { get => _word.Text; set => _word.Text = value; }
+        public Brush Ink => _word.Foreground;
+        public bool Main { get => _main; set { if (_main == value) return; _main = value; Paint(); } }
+        public bool Usable
+        {
+            get => _usable;
+            set
+            {
+                if (_usable == value) return;
+                _usable = value;
+                _light = value && IsMouseOver ? Lighting.Hover : Lighting.Rest;
+                Paint();
+            }
+        }
+
+        void Paint()
+        {
+            Cursor = _usable ? Cursors.Hand : Cursors.Arrow;
+            Background = _light switch
+            {
+                Lighting.Hover => _main ? Theme.BtnHover : Theme.SideHover,
+                Lighting.Pressed => _main ? Theme.BtnPress : Theme.SidePress,
+                _ => _main ? Theme.BtnBg : Theme.SideBg,
+            };
+            _word.Foreground = !_usable ? Theme.Text3 : _main ? Theme.BtnFg : Theme.Text;
         }
     }
 
@@ -1123,6 +1178,7 @@ namespace EdgeMixer
     public sealed class Toggle : Grid
     {
         const double Pad = 2;
+        const int MoveMs = 260;
         readonly double W, KnobW, Stretch;
         static readonly KeySpline EaseOut = new KeySpline(0.23, 1, 0.32, 1);
         readonly Border _knob;
@@ -1182,10 +1238,11 @@ namespace EdgeMixer
             double x = _on ? W - 2 * Pad - kw : 0;
             bool move = animate && !Spring.Reduced;
             Anim(_knob, WidthProperty, kw, move ? 200 : 0);
-            Anim(_x, TranslateTransform.XProperty, x, move ? trackToo ? 260 : 200 : 0);   // a press: as fast as the width, or the far end nears the edge
+            Anim(_x, TranslateTransform.XProperty, x, move ? trackToo ? MoveMs : 200 : 0);   // a press: as fast as the width, or the far end nears the edge
             if (!trackToo) return;
-            Ui.FadeInk(_track, _on ? OnColor : OffColor, animate);
-            Ui.FadeInk(_knobBrush, _on ? Theme.ToggleKnobOn : Theme.ToggleKnob, animate);
+            // both change for as long as the knob is on its way
+            Ui.FadeInk(_track, _on ? OnColor : OffColor, animate, MoveMs);
+            Ui.FadeInk(_knobBrush, _on ? Theme.ToggleKnobOn : Theme.ToggleKnob, animate, MoveMs);
         }
 
         static void Anim(IAnimatable target, DependencyProperty p, double to, int ms)

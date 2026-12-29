@@ -37,6 +37,7 @@ namespace EdgeMixer
         public const double ColRadius = Ring / 2 + G;       // 37 — concentric with the rings
 
         public const double Button = 28;                    // small icon buttons (pin, close, mute)
+        public const double TextButton = 32, TextButtonPad = 18;   // a button with a word on it, a capsule
         public const double CardRadius = Button / 2 + 14;   // 28 — concentric with the pin button (card padding 14)
         public const double PanelRadius = Ring / 2 + G;     // 37 — concentric with the save pill / gear
 
@@ -78,9 +79,10 @@ namespace EdgeMixer
         public static readonly SolidColorBrush Seg = new SolidColorBrush();
         public static readonly SolidColorBrush SegPill = new SolidColorBrush();
         public static readonly SolidColorBrush Line = new SolidColorBrush();
-        public static readonly SolidColorBrush BtnBg = new SolidColorBrush();
-        public static readonly SolidColorBrush BtnHover = new SolidColorBrush();
-        public static readonly SolidColorBrush BtnFg = new SolidColorBrush();
+        /// <summary>The two kinds of buttons with a word on them. The main one, for what the owner of the computer came for ("Обновить"), is light grey
+        /// in the dark theme; the second one, for everything else ("Позже"), is dark with the usual text.</summary>
+        public static readonly SolidColorBrush BtnBg = new SolidColorBrush(), BtnHover = new SolidColorBrush(), BtnPress = new SolidColorBrush(), BtnFg = new SolidColorBrush();
+        public static readonly SolidColorBrush SideBg = new SolidColorBrush(), SideHover = new SolidColorBrush(), SidePress = new SolidColorBrush();
         public static readonly SolidColorBrush Knob = new SolidColorBrush();
         public static readonly SolidColorBrush Dot = new SolidColorBrush();
         /// <summary>Other (not default) output devices in the card: Secondary Label.</summary>
@@ -103,7 +105,7 @@ namespace EdgeMixer
 
         /// <summary>The blue of the logo: the ring of a VPN that is on, the dot of a new version.</summary>
         public static readonly SolidColorBrush Accent = new SolidColorBrush();
-        /// <summary>A switch that is on or off: solid greys with a white knob. On a light ground the darker one is on, so that it stands out there too.</summary>
+        /// <summary>A switch that is on or off: solid greys. The knob is white, in the dark theme grey while it is off. On a light ground the darker one is on, so that it stands out there too.</summary>
         public static readonly SolidColorBrush ToggleOn = new SolidColorBrush();
         /// <summary>The charge of a device that is not low.</summary>
         public static readonly SolidColorBrush Charge = new SolidColorBrush();
@@ -217,28 +219,35 @@ namespace EdgeMixer
                 case 2: // white (light mode): text is the iOS light labels — #000000 and #3C3C43 at 78 / 30 / 18 %
                     Set(bg: 0xFFFFFF, track: 0xE4E4E9, disc: 0xF3F3F6,
                         chip: 0xF0F0F3, chipHover: 0xE5E5EA, seg: 0xEEEEF1, segPill: 0xFFFFFF, line: 0xEBEBEF,
-                        btnBg: 0x3A3A40, btnHover: 0x4C4C52, btnFg: 0xFFFFFF, knob: 0x3A3A40, dot: 0xC9C9CF);
+                        btnBg: 0x3A3A40, btnHover: 0x4C4C52, btnPress: 0x2C2C30, btnFg: 0xFFFFFF, knob: 0x3A3A40, dot: 0xC9C9CF);
                     SetCells(cell: 0xF2F2F5, cellHover: 0xE9E9EE, sep: 0xE0E0E6);
+                    SetSide(C(0xE4E4E9), C(0xDDDDDD), C(0xC9C9CF));   // the chip is as light as the frame the button stands in
                     break;
                 case 3: // glass: white and black with transparency, so the blurred background shows through
                     Set(bg: 0x000000, track: 0, disc: 0, chip: 0, chipHover: 0, seg: 0, segPill: 0, line: 0,
-                        btnBg: 0xFFFFFF, btnHover: 0xE8E8EC, btnFg: 0x121212, knob: 0xFFFFFF, dot: 0);
+                        btnBg: 0x9A9A9A, btnHover: 0xACACAC, btnPress: 0x8A8A8A, btnFg: 0x121212, knob: 0xFFFFFF, dot: 0);
                     Track.Color = A(0xFFFFFF, 0.2); Disc.Color = A(0x000000, 0.2); Dot.Color = A(0xFFFFFF, 0.5);
                     Chip.Color = Seg.Color = Line.Color = A(0xFFFFFF, 0.16); ChipHover.Color = SegPill.Color = A(0xFFFFFF, 0.24);
                     Cell.Color = A(0x000000, 0.2); CellHover.Color = A(0xFFFFFF, 0.1); Sep.Color = A(0xFFFFFF, 0.14);
+                    SetSide(A(0xFFFFFF, 0.16), A(0xFFFFFF, 0.2), A(0xFFFFFF, 0.24));
                     break;
                 default: // black
                     Current = 0;
                     Set(bg: 0x121212, track: 0x2C2C30, disc: 0x1B1B1D,
                         chip: 0x242424, chipHover: 0x323235, seg: 0x1A1A1C, segPill: 0x323235, line: 0x2A2A2D,
-                        btnBg: 0xFFFFFF, btnHover: 0xE8E8EC, btnFg: 0x121212, knob: 0xFFFFFF, dot: 0x3A3A40);
+                        btnBg: 0x9A9A9A, btnHover: 0xACACAC, btnPress: 0x8A8A8A, btnFg: 0x121212, knob: 0xFFFFFF, dot: 0x3A3A40);
                     SetCells(cell: 0x1A1A1A, cellHover: 0x242424, sep: 0x343437);
+                    SetSide(C(0x242424), C(0x292929), C(0x303030));
                     break;
             }
             SetLabels(dark: Current != 2);   // dark theme is dark mode, white is light mode
             Rail.Color = Current == 2 ? C(0xBEBEC6) : Track.Color;
-            ToggleKnob = Colors.White;
-            ToggleKnobOn = Colors.White;
+            ToggleKnob = ToggleKnobOn = Colors.White;
+            if (Current == 0)   // calmer ones, for the dark theme alone
+            {
+                ToggleOn.Color = C(0x6A6A6A); ToggleOff.Color = C(0x303030);
+                ToggleKnob = C(0x9A9A9A);
+            }
             if (HighContrast) SetScheme();
             Warning.Color = VisibleText(BatteryLow.Color);
             Body.Color = Bg.Color;
@@ -282,7 +291,8 @@ namespace EdgeMixer
             double line = 0.3;
             while (line < 1 && Contrast(Step(line), Cell.Color) < 3) line += 0.02;
             Track.Color = Rail.Color = ToggleOff.Color = Step(line);
-            Line.Color = Sep.Color = Step(line); BtnHover.Color = Step(0.85);
+            Line.Color = Sep.Color = Step(line); BtnHover.Color = Step(0.85); BtnPress.Color = Step(0.75);
+            SetSide(Step(0.15), Step(0.22), Step(0.28));
             ToggleKnob = text; ToggleKnobOn = onHigh;
         }
 
@@ -305,18 +315,20 @@ namespace EdgeMixer
             BatteryLow.Color = C(dark ? 0xFF453Au : 0xFF3B30u);
         }
 
+        static void SetSide(Color rest, Color hover, Color press) { SideBg.Color = rest; SideHover.Color = hover; SidePress.Color = press; }
+
         static void SetCells(uint cell, uint cellHover, uint sep)
         {
             Cell.Color = C(cell); CellHover.Color = C(cellHover); Sep.Color = C(sep);
         }
 
         static void Set(uint bg, uint track, uint disc, uint chip, uint chipHover,
-                        uint seg, uint segPill, uint line, uint btnBg, uint btnHover, uint btnFg, uint knob, uint dot)
+                        uint seg, uint segPill, uint line, uint btnBg, uint btnHover, uint btnPress, uint btnFg, uint knob, uint dot)
         {
             Bg.Color = C(bg);   // text colours come only from the semantic labels in SetLabels
             Track.Color = C(track); Disc.Color = C(disc); Chip.Color = C(chip); ChipHover.Color = C(chipHover);
             Seg.Color = C(seg); SegPill.Color = C(segPill); Line.Color = C(line);
-            BtnBg.Color = C(btnBg); BtnHover.Color = C(btnHover); BtnFg.Color = C(btnFg);
+            BtnBg.Color = C(btnBg); BtnHover.Color = C(btnHover); BtnPress.Color = C(btnPress); BtnFg.Color = C(btnFg);
             Knob.Color = C(knob); Dot.Color = C(dot);
         }
     }
