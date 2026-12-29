@@ -133,6 +133,27 @@ namespace EdgeMixer
             await Task.Delay(60);
             check("a drag sends its last value, not every step", atOnce && arrived && fake.Count("SET_USER_VOICE_SETTINGS") < 20 && !fake.Channels["one"][2].mute);
             check("and the slider does not jump back meanwhile", !jumped && voice.People[0].Volume == 200);
+            // the sound of one person off and on: the volume goes along, so nothing is lost
+            async Task<bool> Rests(double volume, bool mute)
+            {
+                bool there = await Until(() => fake.Channels["one"][2].volume == volume && fake.Channels["one"][2].mute == mute);
+                await Task.Delay(80);
+                return there && voice.People[0].Volume == volume && voice.People[0].Mute == mute && fake.Channels["one"][2].volume == volume && fake.Channels["one"][2].mute == mute;
+            }
+            voice.SetVolume("a", 145); await Rests(145, false);
+            voice.SetMute("a", true);
+            bool offAtOnce = voice.People[0] is { Volume: 145, Mute: true }, off = await Rests(145, true);
+            voice.SetMute("a", false);
+            check("one person off and on again, as loud as before", offAtOnce && off && await Rests(145, false));
+            for (int i = 0; i <= 60; i++) voice.SetVolume("a", i);
+            voice.SetMute("a", true);
+            check("a click right after a drag: off, and the drag is not lost", await Rests(60, true));
+            voice.SetMute("a", false); voice.SetMute("a", true); voice.SetVolume("a", 90);
+            check("a drag right after a click: on, at the new volume", await Rests(90, false));
+            voice.SetVolume("a", 30); voice.SetMute("a", true); voice.SetMute("a", false); voice.SetMute("a", true);
+            check("many clicks: the last one counts", await Rests(30, true));
+            check("nobody else was touched", fake.Channels["one"][1] is { volume: 117.2, mute: false });
+            voice.SetVolume("a", 200); await Rests(200, false);
             voice.SetVolume("nobody", 50); voice.SetVolume("b", 900);
             check("only people of the channel, up to 200", await Until(() => fake.Channels["one"][1].volume == 200) && (await Until(() => fake.Last("SET_USER_VOICE_SETTINGS").GetProperty("user_id").GetString() == "b")));
 
