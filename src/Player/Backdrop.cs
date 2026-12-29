@@ -21,13 +21,14 @@ namespace EdgeMixer
             """{"c":["#8c0dce","#ec5f0a","#f3b33e","#19051c"],"b":[[0.95,0.08,0.49,0.46],[0.15,0.5,0.49,0.49],[0.52,0.95,0.51,0.29]],"s":[1.59,4.51,3.92],"f":[[[1,5.39,2.7,0.74],[0.3,0.28,0.07,0.1],[6.2,3.36,3.44,0.51]],[[5,0.91,3,0.32],[0.13,0.04,0.04,0.01],[3.23,1.34,1.15,4.7]],[[5,3.94,6,0.48],[0.05,0.03,0.05,0.02],[3.29,4.41,5.81,1.52]]],"loop":12,"size":100,"soft":50,"drift":45,"grain":8,"form":90}""",
         };
 
-        /// <summary>The ways to move: shapes and motion of a gradient, everything but its colours. The first is that of the
-        /// gradients above; of the others only "c" is not used, the user wants the colours as they are set.</summary>
+        /// <summary>The ways to move: shapes and motion of a gradient, everything but its colours. Only "c" is not used, the
+        /// user wants the colours as they are set. The dark spot is a star in every one of them and stands far enough from the column for
+        /// its rays to be seen all through the loop: the user wants the star always there.</summary>
         internal static readonly string[] Moves =
         {
-            Texts[0],
-            """{"format":"Широкий","c":["#c05a30","#f7a468","#8a62a0","#a8481f"],"b":[[0.12,0.1,0.5,0.42],[0.78,0.66,0.42,0.36],[0.85,0.12,0.3,0.25]],"s":[1.16,6.09,0.36],"f":[[[1,3.42,1.47,0.65],[0.36,0.17,0.15,0.11],[0.78,4.74,4.81,4.84]],[[1,1.99,1.66,0.77],[0.14,0.28,0.03,0.04],[0.37,5.65,0.71,2.98]],[[4,5.31,2.57,0.74],[0.12,0.09,0,0.02],[2.77,5.62,1.69,2.03]]],"loop":12,"size":100,"soft":50,"drift":45,"grain":8,"form":90}""",
-            """{"format":"Широкий","c":["#2a767f","#b0eadf","#266e74","#0a2024"],"b":[[0.04,0.02,0.52,0.4],[0.95,0.4,0.3,0.4],[0.58,0.64,0.36,0.34]],"s":[4.27,1.51,4.66],"f":[[[1,5.74,1.51,0.81],[0.19,0.22,0.02,0.07],[4.65,5.82,0.14,0.22]],[[5,4.11,5,0.49],[0.13,0.05,0.07,0.03],[5.17,0.83,4.34,3.35]],[[5,2.78,7,0.32],[0.09,0.07,0.03,0],[4.63,5.25,4.85,5.49]]],"loop":12,"size":100,"soft":31,"drift":69,"grain":8,"form":100}""",
+            """{"c":["#3056a1","#f6b6f5","#b82a36","#19051c"],"b":[[0.95,0.08,0.49,0.46],[0.15,0.5,0.49,0.49],[0.36,0.7,0.51,0.29]],"s":[1.59,4.51,3.92],"f":[[[1,5.39,2.7,0.74],[0.3,0.28,0.07,0.1],[6.2,3.36,3.44,0.51]],[[5,0.91,3,0.32],[0.13,0.04,0.04,0.01],[3.23,1.34,1.15,4.7]],[[5,3.94,6,0.48],[0.05,0.03,0.05,0.02],[3.29,4.41,5.81,1.52]]],"loop":12,"size":100,"soft":50,"drift":45,"grain":8,"form":90}""",
+            """{"format":"Широкий","c":["#c05a30","#f7a468","#8a62a0","#a8481f"],"b":[[0.12,0.1,0.5,0.42],[0.78,0.66,0.42,0.36],[0.38,0.36,0.45,0.29]],"s":[1.16,6.09,3.5],"f":[[[1,3.42,1.47,0.65],[0.36,0.17,0.15,0.11],[0.78,4.74,4.81,4.84]],[[1,1.99,1.66,0.77],[0.14,0.28,0.03,0.04],[0.37,5.65,0.71,2.98]],[[5,5.31,5,0.5],[0.05,0.03,0.05,0.02],[3.29,4.41,5.81,1.52]]],"loop":12,"size":100,"soft":50,"drift":45,"grain":8,"form":90}""",
+            """{"format":"Широкий","c":["#2a767f","#b0eadf","#266e74","#0a2024"],"b":[[0.04,0.02,0.52,0.4],[0.95,0.4,0.3,0.4],[0.36,0.58,0.36,0.34]],"s":[4.27,1.51,4.66],"f":[[[1,5.74,1.51,0.81],[0.19,0.22,0.02,0.07],[4.65,5.82,0.14,0.22]],[[5,4.11,5,0.49],[0.13,0.05,0.07,0.03],[5.17,0.83,4.34,3.35]],[[5,2.78,7,0.32],[0.09,0.07,0.03,0],[4.63,5.25,4.85,5.49]]],"loop":12,"size":100,"soft":31,"drift":69,"grain":8,"form":100}""",
         };
 
         /// <summary>Every way to move in each of the three sets of colours; the first three move in the first way.</summary>
@@ -48,6 +49,8 @@ namespace EdgeMixer
         readonly string _dress;
         /// <summary>The same colours, moving in another way.</summary>
         public GradientRecipe Moving(int move) => new GradientRecipe(Dress(Moves[move], _dress), move);
+        /// <summary>Its colours without the dark one, for light on something dark: the base, the light and the accent.</summary>
+        public Color[] Shades => new[] { Rgb(_colors[2]), Rgb(_colors[1]), Rgb(_colors[0]) };
         public bool SameColors(GradientRecipe other) => _dress == other._dress;
 
         /// <summary>One of the soft spots.</summary>
@@ -133,6 +136,15 @@ namespace EdgeMixer
             return type == 0 ? plain : plain + (Math.Clamp(Shape(type, s, dx, dy, t), 0, 1) - plain) * _form;
         }
 
+        /// <summary>For the self-test: the middle of the star, the dark spot, at the moment t, in shares of the picture.</summary>
+        internal (double X, double Y) Star(double t)
+        {
+            double p = _dark.Phase, x = 0, y = 0;
+            double mx = _dark.X + (Math.Sin(t + p) + 0.45 * Math.Sin(2 * t + p * 1.7)) * _drift * 0.2, my = _dark.Y + (Math.Cos(t + p * 1.3) + 0.45 * Math.Cos(2 * t - p)) * _drift * 0.2;
+            for (int i = 0; i < 20; i++) (x, y) = (mx - 0.09 * _drift * Math.Sin(y * 4 + t + _light.Phase), my - 0.09 * _drift * Math.Cos(x * 4 - t + _accent.Phase));
+            return (x, y);
+        }
+
         static double Far(double x, double y) => Math.Sqrt(x * x + y * y);
 
         /// <summary>The spots that are not round: 1 blob, 2 ring, 3 crescent, 4 ribbon, 5 star, 6 drops.</summary>
@@ -183,7 +195,8 @@ namespace EdgeMixer
     }
 
     /// <summary>The living gradient behind the player. It is soft, so it is worked out on a coarse grid and stretched. Towards
-    /// the column it dissolves into the card; on a card with more rows under the player it dissolves downwards too.</summary>
+    /// the column it dissolves into the card. On a card with more rows under the player the same picture simply goes on downwards: what was
+    /// seen before the card grew does not change.</summary>
     sealed class Backdrop : FrameworkElement
     {
         /// <summary>How much of the card's own colour lies over the gradient. The user's choice for the dark card is 30 %; dark
@@ -196,10 +209,10 @@ namespace EdgeMixer
         readonly Tween _shown = new Tween(0);
         WriteableBitmap _bitmap;
         byte[] _pixels;
-        double _time, _sinceDrawn, _fold, _drawnFold = -1;
+        double _time, _sinceDrawn;
         int _drawnTheme = -1;
         bool _wasVisible;
-        double _w, _h;   // the size: a property of the element costs too much to read for every point
+        double _w, _h, _all;   // the size of the player and the height with the rows under it: a property of the element costs too much to read for every point
 
         public GradientRecipe Recipe { get; internal set; } = GradientRecipe.All[0];
         /// <summary>While one gradient flows into another: what was seen before, and how far it has gone.</summary>
@@ -233,8 +246,12 @@ namespace EdgeMixer
         /// <param name="over">how much taller than the player the card is</param>
         public void Size(double width, double height, double over)
         {
-            if (_w != width || _h != height) { Width = _w = width; Height = _h = height; InvalidateVisual(); }
-            _fold = Math.Clamp((over - 2) / 40, 0, 1);
+            double all = height + Math.Max(0, over);
+            if (_w == width && _h == height && _all == all) return;
+            Width = _w = width;
+            _h = height;
+            Height = _all = all;
+            InvalidateVisual();
         }
 
         /// <param name="visible">it is on the screen: only then it moves</param>
@@ -253,7 +270,7 @@ namespace EdgeMixer
             if (!Spring.Reduced) _time += dt;
             if (_before != null && !_flow.Step(dt)) _before = null;
             _sinceDrawn += dt;
-            bool changed = _bitmap == null || _drawnFold != _fold || _drawnTheme != Theme.Current;
+            bool changed = _bitmap == null || _bitmap.PixelHeight != Rows || _drawnTheme != Theme.Current;
             if (changed || !Spring.Reduced && _sinceDrawn >= 1 / (Fps + 1)) Draw();
             return moving;
         }
@@ -297,7 +314,7 @@ namespace EdgeMixer
             InvalidateVisual();
         }
 
-        /// <summary>What is seen at a point of the card, 0…1 both ways: the gradient under the veil, and how solid it is.</summary>
+        /// <summary>What is seen at a point of the card, 0…1 both ways, further down more than 1: the gradient under the veil, and how solid it is.</summary>
         public (Color Color, double Alpha) At(double x, double y)
         {
             double t = _time / Recipe.Loop * 2 * Math.PI;
@@ -307,7 +324,7 @@ namespace EdgeMixer
         (Color Color, double Alpha) At(double x, double y, double t, (double End, double Wide) shore)
         {
             var (end, wide) = shore;
-            double a = (1 - Ui.Smooth((x - end + wide) / wide)) * (1 - _fold * Ui.Smooth((y - 0.5) * 2));
+            double a = (1 - Ui.Smooth((x - end + wide) / wide));
             if (a <= 0) return (Theme.Bg.Color, 0);
             var lab = Recipe.At(x, y, _w, _h, t);
             if (_before != null)
@@ -337,11 +354,16 @@ namespace EdgeMixer
         static readonly double[] Linear = Enumerable.Range(0, 256).Select(i => i / 255.0).Select(v => v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4)).ToArray();
         static double Luminance(Color c) => 0.2126 * Linear[c.R] + 0.7152 * Linear[c.G] + 0.0722 * Linear[c.B];
 
+        /// <summary>The rows of the picture behind the player itself, how high one is, and all of them. The first ones stay as they are when more follow.</summary>
+        int OwnRows => (int)Math.Ceiling(_h / Cell);
+        double RowH => (_h + 2 * Bleed) / OwnRows;
+        int Rows => (int)Math.Ceiling((_all + 2 * Bleed) / RowH - 0.001);
+
         void Draw()
         {
             Drawn++;
-            (_sinceDrawn, _drawnFold, _drawnTheme) = (0, _fold, Theme.Current);
-            int w = (int)Math.Ceiling(Width / Cell), h = (int)Math.Ceiling(Height / Cell);
+            (_sinceDrawn, _drawnTheme) = (0, Theme.Current);
+            int w = (int)Math.Ceiling(Width / Cell), h = Rows, own = OwnRows;
             if (_bitmap == null || _bitmap.PixelWidth != w || _bitmap.PixelHeight != h)
             {
                 _bitmap = new WriteableBitmap(w, h, 96, 96, PixelFormats.Pbgra32, null);
@@ -351,7 +373,7 @@ namespace EdgeMixer
             double t = _time / Recipe.Loop * 2 * Math.PI;
             for (int j = 0, i = 0; j < h; j++)
             {
-                double y = (j + 0.5) / h;
+                double y = (j + 0.5) / own;
                 var shore = Shore(y, t);
                 for (int k = 0; k < w; k++, i += 4)
                 {
@@ -366,7 +388,7 @@ namespace EdgeMixer
         {
             if (_bitmap == null) return;
             // at the outer side it goes on past the edge, towards the column it has dissolved by then
-            dc.DrawImage(_bitmap, new Rect(-Bleed, -Bleed, Width + Bleed, Height + 2 * Bleed));
+            dc.DrawImage(_bitmap, new Rect(-Bleed, -Bleed, Width + Bleed, _bitmap.PixelHeight * RowH));
             dc.DrawRectangle(Noise(Recipe.Grain), null, new Rect(0, 0, Width, Height));
         }
 
