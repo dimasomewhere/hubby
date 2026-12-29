@@ -1374,7 +1374,34 @@ namespace EdgeMixer
 
             // rings
             Click(RingAt(ring));
-            Check("click on a ring mutes and crosses it out", app.Mute && ring.MuteShown == 1);
+            Check("click on a ring mutes it", app.Mute && ring.MuteShown == 1);
+            {
+                // the icon of an app only fades, a picture as well as the tile that stands in for it; the bell and the microphone are crossed out
+                bool AtRest((bool Line, bool Cut, double Opacity) d) => !d.Line && !d.Cut && d.Opacity == 1;
+                bool Faded((bool Line, bool Cut, double Opacity) d) => !d.Line && !d.Cut && Near(d.Opacity, 0.35, 0.001);
+                bool CrossedOut((bool Line, bool Cut, double Opacity) d) => d.Line && d.Cut && Near(d.Opacity, 0.35, 0.001);
+                void Turn(RingItem muteRing, bool off, Action<(bool Line, bool Cut, double Opacity)> each = null)
+                {
+                    muteRing.App.Mute = off;
+                    for (int k = 0; k < 60; k++) { muteRing.Update(1 / 60.0); each?.Invoke(muteRing.IconDrawn); }
+                }
+                var pictureRing = new RingItem(new AudioApp { Key = "exe:p", PinKey = "p", Name = "p", Sample = true, Icon = app.Icon });
+                var tileRing = new RingItem(new AudioApp { Key = "exe:t", PinKey = "t", Name = "t", Sample = true });
+                foreach (var (what, appRing) in new[] { ("picture", pictureRing), ("tile", tileRing) })
+                {
+                    bool lineSeen = false;
+                    Turn(appRing, true, d => lineSeen |= d.Line || d.Cut); var offDrawn = appRing.IconDrawn;
+                    Turn(appRing, false, d => lineSeen |= d.Line || d.Cut);
+                    Check($"muted: the {what} of an app fades and is not crossed out, on the way neither ({offDrawn})", (appRing.App.Icon != null) == (what == "picture") && Faded(offDrawn) && !lineSeen && AtRest(appRing.IconDrawn));
+                }
+                foreach (var signApp in new[] { _audio.Mic, _audio.AllApps.First(a => a.IsSystem) })
+                {
+                    var signRing = new RingItem(signApp); bool signWas = signApp.Mute;
+                    Turn(signRing, true); var offDrawn = signRing.IconDrawn;
+                    Turn(signRing, false); var onDrawn = signRing.IconDrawn; signApp.Mute = signWas;
+                    Check($"muted: {(signApp.IsMic ? "the microphone" : "the bell")} fades and is crossed out ({offDrawn})", CrossedOut(offDrawn) && AtRest(onDrawn));
+                }
+            }
             Down(RingAt(ring)); Move(new Point(cx, at.Y - 16)); Up(at); Run();
             Check("drag up by 16 adds 10 % and unmutes", Near(app.Volume, 0.9) && !app.Mute);
             PressAndLeave(RingAt(ring));

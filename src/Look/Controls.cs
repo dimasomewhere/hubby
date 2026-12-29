@@ -334,15 +334,16 @@ namespace EdgeMixer
     }
 
     /// <summary>
-    /// An icon that can be crossed out: a line is drawn across it from the top left, with a gap cut out of the icon
-    /// along both sides, while the icon itself fades. The line has the colour of the ring of a muted app.
+    /// An icon that shows that its sound is off: it fades. The bell and the microphone have no colour to lose, so they are
+    /// crossed out as well: a line is drawn across them from the top left, with a gap cut out of the icon along both sides.
+    /// The line has the colour of the ring of a muted app. The icon of an app only fades, as in the mixer.
     /// The speaker is not crossed out: its waves turn into a small cross (see <see cref="VectorIcon"/>).
     /// </summary>
     sealed class SlashHost : Grid
     {
         readonly Grid _inner = new Grid();
         readonly Line _line = new Line { StrokeThickness = 2.2, Stroke = Theme.Text3, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false };
-        readonly VectorIcon _speaker;
+        readonly VectorIcon _sign;   // a drawn sign, null for the picture of an app
         readonly double _box, _size;
         double _v = -1;
 
@@ -350,25 +351,28 @@ namespace EdgeMixer
         {
             Width = Height = _box = box;
             _size = size;
-            _speaker = icon as VectorIcon;
+            _sign = icon as VectorIcon;
             _inner.Children.Add(icon);
             Children.Add(_inner);
             Children.Add(_line);
             Set(0);
         }
 
-        /// <param name="v">How much of the line is there: 0 — none, 1 — crossed out.</param>
+        /// <summary>What is drawn now, for the self-test.</summary>
+        internal (bool Line, bool Cut, double Opacity) Drawn => (_line.Visibility == Visibility.Visible, _inner.Clip != null, _inner.Opacity);
+
+        /// <param name="v">How far the sound is off: 0 — on, 1 — faded, and crossed out if it is the bell or the microphone.</param>
         public void Set(double v)
         {
             if (v == _v) return;
             _v = v;
             _inner.Opacity = 1 - 0.65 * v;
-            if (_speaker != null) _speaker.Muted = v;
-            bool line = v > 0.01 && _speaker?.Kind != IconKind.SpeakerWaves;
+            if (_sign != null) _sign.Muted = v;
+            bool line = v > 0.01 && _sign?.Kind is IconKind.Bell or IconKind.Mic;
             _line.Visibility = line ? Visibility.Visible : Visibility.Collapsed;
             if (!line) { _inner.Clip = null; return; }
-            // from corner to corner of the icon; the bell and the microphone are narrow, so their line is a bit shorter
-            double inset = _speaker?.Kind is IconKind.Bell or IconKind.Mic ? _size * 0.13 : 0;
+            // from corner to corner of the icon, a bit shorter, because the bell and the microphone are narrow
+            double inset = _size * 0.13;
             double a = (_box - _size) / 2 + inset, b = a + (_size - 2 * inset) * v;
             _line.X1 = _line.Y1 = a;
             _line.X2 = _line.Y2 = b;
@@ -649,7 +653,7 @@ namespace EdgeMixer
         readonly Path _arc;
         readonly Path _glow;   // soft copy of the arc itself, so the glow never sits outside the ring
         readonly SlashHost _icon;
-        readonly Tween _mute;   // 1 — crossed out
+        readonly Tween _mute;   // 1 — the sound is off
         /// <summary>"Соло" is on for this app: 1 with its badge. The badge is as high as the "+7" of the mixer, at the same place:
         /// it sits on the ring like the red dot of the devices, so the button does not get larger by it.</summary>
         public readonly Spring Solo = new Spring(0, Motion.K, Motion.D, 0.002);
@@ -726,6 +730,8 @@ namespace EdgeMixer
 
         Color Ink => App.Mono ? Theme.Ink.Color : App.Accent;
         public double MuteShown => _mute.Value;
+        /// <summary>How the icon is drawn now, for the self-test.</summary>
+        internal (bool Line, bool Cut, double Opacity) IconDrawn => _icon.Drawn;
 
         readonly Tween _playing = new Tween(0), _pointed = new Tween(0);
 
