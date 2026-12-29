@@ -64,11 +64,13 @@ namespace EdgeMixer
         const double SettingsTotalW = 448;
         const double PanelPadL = Dim.CardEdge;
         // iOS-style grouped lists: cells of 44 px rows with titles only; related rows share a cell, the space between the
-        // cells separates the groups. A one-row cell is a full pill (radius = row / 2).
-        const double CellRowH = 44, CellRadius = CellRowH / 2, CellPadX = Dim.FramePad;
+        // cells separates the groups.
+        const double CellRowH = 44, CellRadius = Dim.FrameRadius, CellPadX = Dim.FramePad;
+        // The chevron of a row fills 10 by 6 of its box: from the edge of the box to what is seen there are 5 when it points aside, 3 when it points down
+        const double ChevBox = 16, ChevAside = 5, ChevDown = 3;
         const double FooterTop = 5, FooterBottom = 4;   // footnote under a cell: nearer to it than to the next one, which is CardEdge below its letters
         // as high as the first page needs, the longest one; the frame of an update comes on top (UpdateRoom). Only a low screen makes a page scroll.
-        const double SettingsBodyH = 10 * CellRowH + 5 + 4 * Dim.CardInside + 2 * (FooterTop + Ui.LhFootnote + FooterBottom) + Ui.LhFootnote;   // the footnote of Discord has two lines
+        const double SettingsBodyH = 10 * CellRowH + 5 + 3 * Dim.FrameGap + Dim.CardInside + 2 * (FooterTop + Ui.LhFootnote + FooterBottom) + Ui.LhFootnote;   // the footnote of Discord has two lines
         const double SettingsH = Dim.PanelBody + SettingsBodyH + Dim.PanelFooter;
 
         /// <summary>Size of the open panel, column included. Settings have a fixed height; the mixer and the devices are as tall as
@@ -152,7 +154,6 @@ namespace EdgeMixer
         VectorIcon _gearIcon, _backIcon;
         readonly ScaleTransform _gearScaleT = new ScaleTransform(), _backScaleT = new ScaleTransform();
         readonly RotateTransform _backRotT = new RotateTransform(-180);
-        Ellipse _dot;
         Grid _placeholder;
 
         // hover card
@@ -206,7 +207,11 @@ namespace EdgeMixer
         double RestH => Math.Max(0, MenuH - MenuRowH - Math.Round(_rowMore / 2) - 1);
         /// <summary>The list takes their place; the card grows only by what does not fit there.</summary>
         /// <summary>As much as the outputs need, so that no empty room is left under them.</summary>
-        double RoutesH => _hcRoutes is { Children.Count: > 0 } ? _hcRoutes.Children.Count * DeviceRowH + (_hcRoutes.Children.Count - 1) * _outMore + RoutesPad + RoutesEnd : RestH;
+        double RoutesH => _hcRoutes is { Children.Count: > 0 } ? Math.Min(_listRoom, _hcRoutes.Children.Count * DeviceRowH + (_hcRoutes.Children.Count - 1) * _outMore) + RoutesPad + RoutesEnd : RestH;
+        ScrollViewer _deviceScroll, _routeScroll;
+        /// <summary>What an open list of outputs or microphones may take: it opens downwards, the card above it stays where it is, and what does not fit is scrolled to.</summary>
+        double _listRoom = double.PositiveInfinity;
+        double DevicesH => Math.Min(_listRoom, Math.Max(1, _devices.Count) * DeviceRowH + Math.Max(0, _devices.Count - 1) * _outMore);
         string _routeKey;          // the app whose output the menu shows now
         TextBlock _hcRouteValue;
         string _routeId, _routeName;   // the device of the app in the menu, null when it follows Windows
@@ -231,6 +236,7 @@ namespace EdgeMixer
             _vpn = new VpnService(Dispatcher);
             if (test) (_vpn.Open, _vpn.Choose, _vpn.Probe) = (_ => { }, (_, __, done) => done(true), s => System.Threading.Tasks.Task.FromResult<int?>(s.Port > 0 ? s.Port : null));   // the checks never touch the VPN of this computer, its programs and servers
             _playerCard.Command += c => _player.Send(c, _playerCard.Track?.Source);
+            _playerCard.SeekTo += (t, to) => _player.Seek(t.Source, to);
             _playerCard.OpenSource += () => _open(_playerCard.Track, _playerCard.App);
             if (test) Theme.WindowsContrast = () => false;   // the checks and pictures do not depend on this computer
             UseUpdates(test ? TestUpdates(null, NewTestFolder()) : new UpdateService(AppSettings.Dir, System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Hubby-update")));
@@ -246,7 +252,10 @@ namespace EdgeMixer
             SystemParameters.StaticPropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(SystemParameters.ClientAreaAnimation))
+                {
                     Spring.Reduced = !SystemParameters.ClientAreaAnimation;
+                    SettleHandle();
+                }
                 if (e.PropertyName == nameof(SystemParameters.HighContrast)) FollowWindows();
             };
 
@@ -272,6 +281,7 @@ namespace EdgeMixer
             _root.Children.Add(_itemsLayer);
             BuildChrome();
             BuildHoverCard();
+            BuildPlayerMenu();
             BuildSettings();
             BuildDrop();
             BuildHints();
@@ -304,6 +314,7 @@ namespace EdgeMixer
             Loaded += (_, __) =>
             {
                 if (_test) return;
+                WatchLongReads();
                 _audio.Refresh();
                 _ = _player.Start();
                 _vpn.Watch(true);   // once, so the button is there when the panel opens for the first time
@@ -322,6 +333,20 @@ namespace EdgeMixer
                 _audio.Dispose();
             };
         }
+
+        /// <summary>A reading of the charge that must not be cut off (G435): the program waits for its end before it closes, is updated or the computer sleeps.</summary>
+        void WatchLongReads()
+        {
+            BatteryService.AllowLongReads();
+            Microsoft.Win32.PowerModeChangedEventHandler power = (_, e) =>
+            {
+                if (e.Mode == Microsoft.Win32.PowerModes.Suspend) BatteryService.HaltReads();
+                else if (e.Mode == Microsoft.Win32.PowerModes.Resume && !_closed) BatteryService.ResumeReads();
+            };
+            Microsoft.Win32.SystemEvents.PowerModeChanged += power;
+            Closed += (_, __) => { _closed = true; Microsoft.Win32.SystemEvents.PowerModeChanged -= power; BatteryService.HaltReads(); };
+        }
+        volatile bool _closed;
 
         void Placement()
         {
@@ -493,7 +518,8 @@ namespace EdgeMixer
 
         void Collapse()
         {
-            _expanded = false;
+            _expanded = _owed = _listsOwed = false;   // it is read anew when the panel opens
+            _restAt = null;
             _audio.Microphones.Close();
             _reachUntil = default;
             if (_onEdge) _handleBlocked = true;   // folded by a key: the edge opens it again only once the pointer has been away
@@ -555,45 +581,52 @@ namespace EdgeMixer
 
         void SyncPlayer()
         {
-            if (_test) return;
-            var track = _player.Track;
+            if (_test && _testPlays == null) return;
+            var (track, second) = _test ? _testPlays() : (_player.Track, _player.Others);
             var app = _audio.AppPlaying(track);
             // an app that was only known by its sound is still the one while it is paused
             if (app == null && track is { Playing: false } && track.Source == _mainTrack?.Source && _audio.AllApps.Contains(_mainApp)) app = _mainApp;
             var others = new Dictionary<AudioApp, Track>();
-            foreach (var t in _player.Others)
+            foreach (var t in second)
             {
                 var its = _audio.AppBySource(t.Source) ?? _others.FirstOrDefault(o => o.Value.Source == t.Source && _audio.AllApps.Contains(o.Key)).Key;
                 if (its != null && its != app && IsApp(its)) others.TryAdd(its, t);
             }
+            // another track of the same app changes no place; another player would, and the open menu would move from under the pointer
+            if (Held && (app != _mainApp || !others.Keys.ToHashSet().SetEquals(_others.Keys))) { _owed = true; return; }
             _others = others;
             ShowPlayer(track, app);
         }
 
+        Func<(Track First, IReadOnlyList<Track> Others)> _testPlays;   // the self-test: what Windows says that plays
         Track _mainTrack;      // of the player
         AudioApp _mainApp;
-        /// <summary>The other apps that play at the same time: each has the mark on its ring and the player in its card.</summary>
+        /// <summary>The other apps that play or are paused: each has the mark on its ring and the player in its card.</summary>
         Dictionary<AudioApp, Track> _others = new Dictionary<AudioApp, Track>();
 
         void ShowPlayer(Track track, AudioApp app)
         {
             (_mainTrack, _mainApp) = (track, app);
             FeedPlayer();
-            if (_expanded && !Settled && ToMerge() != _merged) SyncItems();
+            if (_expanded && !Held && ToMerge() != _merged) SyncItems();
             Wake();
         }
 
         /// <summary>The player is one element: it shows the track of the app whose card is open.</summary>
         void FeedPlayer()
         {
-            var app = _hovered?.App ?? (_cardW.Value > 4 ? _cardApp : null);
+            // the player's own card is open: what lay under the pointer before it does not matter
+            var app = _hovered?.App ?? (_cardW.Value > 4 && _lastMode != CardMode.Player && _extra != Extra.Player ? _cardApp : null);
             var track = TrackOf(app);
             if (track == null)
             {
-                if (app != null && _merged != null && _headT.Value > 0.01) return;   // it still fades out of the card
+                if (app != null && _playerCard.Merged && _headT.Value > 0.01) return;   // it still fades out of the card
                 (track, app) = (_mainTrack, _mainApp);
             }
-            if (!ReferenceEquals(track, _playerCard.Track) || app != _playerCard.App) _playerCard.Show(track, app);
+            // in the card of an app it gives only the track and the buttons, also while the first app has the player in a button of its own
+            bool within = _merged != null || app != null && app != _mainApp, turns = within != _playerCard.Merged;
+            _playerCard.Merged = within;
+            if (!ReferenceEquals(track, _playerCard.Track) || app != _playerCard.App) _playerCard.Show(track, app, turns);
             WearCover();
         }
 
@@ -608,22 +641,20 @@ namespace EdgeMixer
         /// <summary>Its track is in its card and a click on its ring pauses. False if another app has begun to play while the card is open.</summary>
         bool PlaysIn(AudioApp app) => TrackOf(app) != null;
 
-        Track TrackOf(AudioApp app) => app == null || _merged == null ? null : app == _mainApp ? _mainTrack : _others.TryGetValue(app, out var t) ? t : null;
+        /// <summary>The first app has its track in its card only while its ring stands for the player; the others always, unless the player is switched off.</summary>
+        Track TrackOf(AudioApp app) => app == null || !_playerShown ? null : app == _mainApp ? _merged == null ? null : _mainTrack : _others.TryGetValue(app, out var t) ? t : null;
 
-        AudioApp ToMerge() => _playerShown && _mainTrack != null && _mainApp is AudioApp a && IsApp(a) && !_settings.IsHidden(a.PinKey) && _audio.AllApps.Contains(a) ? a : null;
-
-        /// <summary>A card is open: the rings do not change places under the pointer.</summary>
-        bool Settled => _expanded && (_hovered != null || _extra == Extra.Player || _cardW.Value > 4);
+        bool _testApart;   // the self-test: the player keeps its own button
+        AudioApp ToMerge() => !_testApart && _playerShown && _mainTrack != null && _mainApp is AudioApp a && IsApp(a) && !_settings.IsHidden(a.PinKey) && _audio.AllApps.Contains(a) ? a : null;
 
         void SettleMerged()
         {
-            bool gone = _merged != null && (!_playerShown || !_audio.AllApps.Contains(_merged) || _settings.IsHidden(_merged.PinKey) && _hovered?.App != _merged);
-            var to = gone ? null : _merged;
-            if (!Settled) to = ToMerge();
+            var to = ToMerge();
+            // an app that was just hidden stays until its card is closed
+            if (to == null && _merged != null && _playerShown && _hovered?.App == _merged && _settings.IsHidden(_merged.PinKey) && _audio.AllApps.Contains(_merged)) to = _merged;
             if (to == _merged) return;
             _merged = to;
-            _playerCard.Merged = to != null;
-            _menuKey = null;   // the next card shows its state at once
+            if (_hovered == null) _menuKey = null;   // the next card shows its state at once; an open one changes smoothly
         }
 
         void OpenSettings(bool open) => OpenPanel(open ? Big.Settings : Big.None);
@@ -654,7 +685,7 @@ namespace EdgeMixer
             _big = _bigShown = b;
             _keptH = 0;
             _fullH = PanelH;
-            if (b == Big.Settings) ShowUpdate();
+            if (b == Big.Settings) { ShowUpdate(); if (_update.DueInSettings) _ = _update.Check(); }
             if (b == Big.Devices) { RefreshBatteries(); _batteryTimer.Start(); }
             if (_cardW.Value < 60)
             {
@@ -710,6 +741,7 @@ namespace EdgeMixer
             // changes such as "show all apps" are applied once the panel closes.
             if (_big == Big.Mixer) _mixer.Show(MixerList(), opening: false);
             if (PanelOpen) return;
+            double? stood = Standing();
             (_playerShown, _vpnShown) = (_settings.ShowPlayer, VpnShown);
             if (_extra == Extra.Player && !_playerShown || _extra == Extra.Vpn && !_vpnShown) SetHovered(null);
             SettleMerged();
@@ -725,7 +757,7 @@ namespace EdgeMixer
             if (_solo.On && _audio.AllApps.FirstOrDefault(_solo.Is) is AudioApp alone && !list.Contains(alone) && !kept.Contains(alone)) kept.Add(alone);
             // so does the one that plays, while it is paused
             if (_merged != null && !list.Contains(_merged) && !kept.Contains(_merged)) kept.Add(_merged);
-            if (_merged != null) kept.AddRange(_others.Keys.Where(a => _audio.AllApps.Contains(a) && !_settings.IsHidden(a.PinKey) && !list.Contains(a) && !kept.Contains(a)));
+            if (_playerShown) kept.AddRange(_others.Keys.Where(a => _audio.AllApps.Contains(a) && !_settings.IsHidden(a.PinKey) && !list.Contains(a) && !kept.Contains(a)));
             if (kept.Count > 0)
             {
                 list.AddRange(kept);
@@ -769,6 +801,8 @@ namespace EdgeMixer
                 _items.Add(it);
                 _itemsLayer.Children.Add(it.Root);
             }
+            if (_extra == Extra.Player && _merged != null) SetHovered(_items.FirstOrDefault(i => !i.Removing && i.App == _merged));   // the card of the player is that of its app now
+            KeepStanding(stood);
             Wake();
         }
 
@@ -885,8 +919,7 @@ namespace EdgeMixer
             FillHiddenPaths();
             if (_expanded)
             {
-                SyncItems();
-                SyncPlayer();
+                Renew();
                 _ = _player.Refresh();   // another app may have started to sound
             }
             if (_pollCount % 4 == 0) KeepTopmost();
@@ -1033,7 +1066,7 @@ namespace EdgeMixer
                 return;
             }
 
-            bool dragging = Dragging;
+            bool dragging = Dragging, resting = Resting(pt);
             WatchPointer(pt);
             double cardTop = _cardTop.Value, cardBottom = _cardBottom.Value;
             bool inCol = new Rect(colLeft - G, colTop - G, _colW.Value + 2 * G, Math.Max(0, colBottom - colTop) + 2 * G).Contains(pt);
@@ -1042,6 +1075,7 @@ namespace EdgeMixer
 
             bool inNews = _newsW.Value > 24 && Math.Abs(pt.Y - (colBottom - ButtonUp(1))) <= DropH / 2 + G && pt.X >= colLeft - _newsW.Value - G && pt.X <= Edge + G;
             // the column stays in its place, which may be far from the pointer: it waits for it there and on the way
+            _inColumn = inCol;
             if (inCol || inCard) _reachUntil = default;
             else if (edge) _reachUntil = now + EdgeReach;
             if (inCol || inCard || inNews || dragging || _newsCovers || now < _graceUntil || now < _reachUntil) _leaveAt = null;
@@ -1065,7 +1099,7 @@ namespace EdgeMixer
             if (_hiddenAt != null && overColumn) SetHovered(null);
             _strip.SetHot(_extra == Extra.Devices ? _strip.DeviceAt(new Point(pt.X - colLeft, pt.Y - _hcTop)) : null);
 
-            if (!overColumn) return;
+            if (!overColumn || resting) return;
             switch (footer)
             {
                 case 0: case 2: SetHovered(null); return;   // these open by a click; passing over them only closes the card
@@ -1106,6 +1140,7 @@ namespace EdgeMixer
         /// <returns>true while anything moves.</returns>
         bool Frame(double dt)
         {
+            PayOwed();
             FeedPlayer();
             UpdateTargets();
 
@@ -1128,6 +1163,7 @@ namespace EdgeMixer
             moving |= _pinT.Step(dt);
             moving |= _headT.Step(dt);
             moving |= _hcVolIcon.Step(dt);
+            moving |= StepPeople(dt);
             moving |= _silentT.Step(dt);
             moving |= StepNews(dt);
             moving |= _strip.Step(dt);
@@ -1139,7 +1175,9 @@ namespace EdgeMixer
             _playerCard.Open = _expanded && (_extra == Extra.Player || _hovered != null && PlaysIn(_hovered.App));
             moving |= _playerCard.Step(dt, _expanded && !PanelOpen && _colW.Value > Dim.ColW - 1);
             moving |= _playerCard.Backdrop.Step(dt, _playerCard.Visibility == Visibility.Visible, _playerCard.Track != null);
+            moving |= StepPlayerMenu(dt);
             moving |= StepHidden(dt);
+            moving |= StepKeyNames(dt);
             foreach (var it in _items)
             {
                 moving |= it.Offset.Step(dt);
@@ -1159,13 +1197,14 @@ namespace EdgeMixer
 
             Apply(dt);
             StepKeys();
+            SettleHandle();
             return moving;
         }
 
         double HoverCardHeight() => CardBaseHeight() + (_menuOpen ? MenuTop + MenuH + (_routeOpen ? RoutesH - RestH : 0) + MenuEnd - CardPadV : 0);
 
         /// <summary>The track and the buttons of the player push the volume down by this much, and the dots with the pin to the middle of the track.</summary>
-        double HeadMore => PlayerCard.AtSlider.Y - (CardPadTop + TitleRow + SliderH / 2) + _playerCard.Tall;
+        double HeadMore => PlayerCard.AtSlider.Y - (CardPadTop + TitleRow + SliderH / 2) + _playerCard.Lower;
         double HeadDown => PlayerCard.AtInfo.Y - (CardPadTop + TitleRow / 2) + _playerCard.Tall / 2;
         double Head => !_deviceListOpen && PlaysIn(_cardApp) ? HeadMore : 0;
         /// <summary>0…1: the player is in the card in place of the name.</summary>
@@ -1176,7 +1215,7 @@ namespace EdgeMixer
         /// <summary>The card without its actions.</summary>
         double CardBaseHeight()
         {
-            if (_deviceListOpen) return CardPadTop + TitleRow + Math.Max(1, _devices.Count) * DeviceRowH + CardPadV;
+            if (_deviceListOpen) return CardPadTop + TitleRow + DevicesH + CardPadV;
             var multi = MultiStreams();
             if (multi != null) return CardPadTop + TitleRow + Head + StreamsHeight(multi.Count) + CardPadV + PeopleHeight();
             return CardH + Head + PeopleHeight();
@@ -1221,8 +1260,8 @@ namespace EdgeMixer
             // A column taller than the panel would stick out above it: while the panel is open the
             // column folds down into the panel (its bottom, where the gear sits, stays put).
             if (showCol && PanelOpen) h = Math.Min(h, PanelH);
-            double cy = showCol ? Math.Min(ColumnBottom(), H - 10) - h / 2 : AnchorCenter();
-            cy = Math.Clamp(cy, 10 + h / 2, Math.Max(10 + h / 2, H - 10 - h / 2));
+            if (!_expanded || _hovered == null && _extra == Extra.None && !PanelOpen && !_inColumn) _shift = 0;
+            double cy = showCol ? ColumnCentre(h) : Math.Clamp(AnchorCenter(), 10 + h / 2, Math.Max(10 + h / 2, H - 10 - h / 2));
             // on a low screen the column moves down with the panel, so the gear stays in the panel's corner
             if (PanelOpen) cy = Math.Max(cy, Math.Min(10 + PanelH, H - 10) - h / 2);
             _colW.Target = showCol ? Dim.ColW : _dropOut ? _dropW : HandleW;
@@ -1262,7 +1301,9 @@ namespace EdgeMixer
             // placed around its ring, within the column if it fits there, and on the screen
             double Around(double center, double ch)
             {
-                double top = h >= ch ? Math.Clamp(center - ch / 2, colTopT, colBotT - ch) : center - ch / 2;
+                // on a whole pixel, like its content: a card of an odd height had its edges between pixels and 1 px more room above than below
+                double dpi = VisualTreeHelper.GetDpi(this).DpiScaleY, middle = Math.Round((center - ch / 2) * dpi) / dpi;
+                double top = h >= ch ? Math.Clamp(middle, colTopT, colBotT - ch) : middle;
                 return Math.Clamp(top, 10, Math.Max(10, H - 10 - ch));
             }
 
@@ -1276,6 +1317,18 @@ namespace EdgeMixer
                 if (Good(top)) return top;
                 return heights.SelectMany(x => new[] { colBotT - x, colBotT - x - far }).Concat(new[] { colTopT, colTopT + far })
                     .Where(t => Math.Abs(t - top) <= far && Good(t)).OrderBy(t => Math.Abs(t - top)).DefaultIfEmpty(top).First();
+            }
+
+            // The room of a list that opens downwards from this height, with so much of the card under it. Its end is level with the end of
+            // the column or far enough from it: a little short of that the rows share the difference, a little past it the list scrolls.
+            (double Room, double More) ListRoom(double from, double under, int rows, double rowH)
+            {
+                const double far = LiquidShape.Merge;
+                double all = rows * rowH, room = H - 10 - from - under, level = colBotT - from - under, past = level + far;
+                double seen = Math.Min(all, room), least = Math.Min(all, 1.5 * rowH);
+                if (seen > level - 0.01 && seen < level + 0.01 || seen <= level - far || seen >= past) return (Math.Max(least, seen), 0);
+                double to = seen < level ? level : seen >= all && past <= room && rows > 1 ? past : level;
+                return to < least ? (Math.Max(least, seen), 0) : (to, to > all && rows > 1 ? (to - all) / (rows - 1) : 0);
             }
 
             // the place of a card: the centre of its ring or button, its size, top and corner
@@ -1292,14 +1345,22 @@ namespace EdgeMixer
                     }
                     case CardMode.Player:
                     {
-                        double center = colTopT + _playerOff.Target;
-                        return (center, PlayerCard.CardW, _playerCard.FullH, Level(Around(center, _playerCard.FullH), _playerCard.FullH), Dim.CardRadius);
+                        double center = colTopT + _playerOff.Target, shut = _playerCard.FullH;
+                        if (HiddenPlayer == null) return (center, PlayerCard.CardW, shut, Level(Around(center, shut), shut), Dim.CardRadius);
+                        // its menu of a single row cannot be stretched: the card stands where both its heights are right
+                        double ch = shut + (_ownOpen ? OwnMenuH : 0), top = Level(Around(center, shut), shut, shut + OwnMenuH);
+                        if (top + ch > H - 10) top = Math.Max(10, H - 10 - ch);
+                        return (center, PlayerCard.CardW, ch, top, Dim.CardRadius);
                     }
                     case CardMode.Vpn:
                     {
                         double center = colBotT - ButtonUp(3);
+                        // as if the list were folded: it opens downwards
+                        double top = Level(Around(center, VpnClosedH), VpnClosedH);
+                        (_serversRoom, _serverMore) = ListRoom(top + VpnClosedH + 1 + VpnRowH, 0, Math.Max(1, _serverRows.Count), VpnServerH);
+                        SpreadRows(_serverList, _serverMore);
                         SizeVpn();
-                        return (center, CardW, VpnH, Level(Around(center, VpnH), VpnH), Dim.CardRadius);
+                        return (center, CardW, VpnH, top, Dim.CardRadius);
                     }
                     case CardMode.Hint:
                     {
@@ -1311,22 +1372,27 @@ namespace EdgeMixer
                         // the regular card is placed around its ring; the device list then unrolls downwards from it
                         double center = colTopT + _hovered.Offset.Target, top = Around(center, CardH + (PlaysIn(_cardApp) ? HeadMore : 0));
                         top = FitPeople(top, colBotT);
-                        double shut = CardBaseHeight();
+                        double shut = _deviceListOpen ? CardH : CardBaseHeight();   // an open list hangs from where the card stood
                         // a menu of a single row cannot be stretched: its card stands where both its heights are right
                         if (People().Count == 0)
                             top = HasActions(_cardApp) && !IsApp(_cardApp) ? Level(top, shut, shut + MenuTop + MenuRowH + MenuEnd - CardPadV) : Level(top, shut);
                         if (!_routeOpen) _rowMore = 0;
-                        _outMore = 0;
-                        double ch = HoverCardHeight();
-                        if (top + ch > H - 10) top = Math.Max(10, H - 10 - ch);
+                        if (!(_routeT.Value > 0) || _routeOpen) (_outMore, _listRoom) = (0, double.PositiveInfinity);   // rolling up it keeps its size
+                        double ch = HoverCardHeight() - (_menuOpen && _routeOpen ? RoutesH - RestH : 0);
+                        if (!_deviceListOpen && top + ch > H - 10) top = Math.Max(10, H - 10 - ch);
+                        if (_deviceListOpen) (_listRoom, _outMore) = ListRoom(top + CardPadTop + TitleRow, CardPadV, Math.Max(1, _devices.Count), DeviceRowH);
+                        else if (_menuOpen && _routeOpen)
+                            (_listRoom, _outMore) = ListRoom(top + CardBaseHeight() - CardPadV + MenuTop + MenuH - RestH + RoutesPad, RoutesEnd + MenuEnd, _hcRoutes.Children.Count, DeviceRowH);
+                        ch = HoverCardHeight();
                         double lacks = colBotT - top - ch;
-                        int share = !_menuOpen ? 0 : _routeOpen ? _hcRoutes.Children.Count : MenuRows;
-                        if (share > 1 && (_routeOpen || RouteRow) && lacks > 0 && lacks < LiquidShape.Merge)
+                        if (_menuOpen && !_routeOpen && RouteRow && MenuRows > 1 && lacks > 0 && lacks < LiquidShape.Merge)
                         {
-                            if (_routeOpen) _outMore = lacks / (share - 1); else _rowMore = lacks / (share - 1);
+                            _rowMore = lacks / (MenuRows - 1);
                             ch += lacks;
                         }
                         if (_menuOpen) StretchRows();
+                        if (_deviceListOpen) SpreadRows(_hcDevices, _outMore);
+                        FitLists();
                         return (center, HoverCardWidth(), ch, top, Dim.CardRadius);
                     }
                 }
@@ -1538,13 +1604,11 @@ namespace EdgeMixer
             _backRotT.Angle = -180 + _gearRot.Value;
             _backScaleT.ScaleX = _backScaleT.ScaleY = 0.6 + 0.4 * gp;
 
-            Canvas.SetLeft(_dot, Edge - colW / 2 - _dot.Width / 2);
-            Canvas.SetTop(_dot, _colCY.Value - _dot.Height / 2);
             double folded = 1 - Ui.Smooth((colW - HandleW) / 12);
-            _dot.Opacity = folded;
+            PlaceHandle(colW, folded);
             // a strip of glass as thin as the folded handle cannot be seen, so it is painted
-            _shape.Opacity = Theme.Glass ? GlassTint + (0.75 - GlassTint) * folded : 1;
-            if (Theme.Glass) Theme.Body.Color = Ui.Mix(Colors.Black, Color.FromRgb(0x8A, 0x8A, 0x90), folded);
+            _shape.Opacity = Theme.Glass ? GlassTint + (Theme.HandleGlassTint - GlassTint) * folded : 1;
+            if (Theme.Glass) Theme.Body.Color = Ui.Mix(Colors.Black, Theme.HandleGlass, folded);
 
             bool empty = LiveCount == 0;
             _placeholder.Opacity = empty ? contentA * ringsA : 0;
@@ -1582,11 +1646,13 @@ namespace EdgeMixer
             PlaceExtra(_playerCard, _lastMode == CardMode.Player ? cardA : hcA * _headT.Value,
                        _lastMode == CardMode.Player || _settings.LeftEdge ? PlayerCard.CardW : HoverCardWidth(), colW, cardW, cardTop, cardH, radius);
 
+            PlacePlayerMenu(_lastMode == CardMode.Player ? cardA : 0, colW, cardW, cardTop, cardH, radius);
+
             var back = _playerCard.Backdrop;
             double backW = _lastMode == CardMode.Player ? PlayerCard.CardW : HoverCardWidth(), backA = _playerCard.Opacity * back.Shown;
             back.Size(backW, _playerCard.FullH, cardH - _playerCard.FullH);
             // The content waits where the card will be, the gradient goes with the shape that is still on its way there: it is
-            // moved just as far as it takes to fill the shape. Under a taller card (a menu, voices) it hangs from the top.
+            // moved just as far as it takes to fill the shape. Under a taller card (a menu, voices) it hangs from the top and goes on downwards.
             back.Opacity = backA;
             back.Visibility = backA > 0.005 ? Visibility.Visible : Visibility.Collapsed;
             if (backA > 0.005)
@@ -1670,8 +1736,7 @@ namespace EdgeMixer
 
         void BuildChrome()
         {
-            _dot = new Ellipse { Width = 3, Height = 3, Fill = Theme.Dot, IsHitTestVisible = false };
-            _root.Children.Add(_dot);
+            BuildHandle();
 
             _gearBase = new RingBase();
             // gear and "back" chevron share the button and turn into each other (see Layout)
@@ -1845,7 +1910,7 @@ namespace EdgeMixer
             titleRow.Children.Add(_hcMore);
             inner.Children.Add(titleRow);
 
-            // volume slider: a dot at rest, a pill with the percent while it is being moved
+            // volume slider: a plain line at rest, a pill with the percent while it is being moved
             _hcSlider = new MiniSlider(Colors.White) { VerticalAlignment = VerticalAlignment.Center, Inside = true };   // the pill keeps clear of the sign
             _hcSlider.ValueChanged += v =>
             {
@@ -1890,9 +1955,14 @@ namespace EdgeMixer
             inner.Children.Add(_hcStreams);
 
             // the list of outputs or microphones
-            _hcDevices = new StackPanel { Visibility = Visibility.Collapsed };
-            Grid.SetRow(_hcDevices, 2);
-            inner.Children.Add(_hcDevices);
+            _hcDevices = new StackPanel();
+            _deviceScroll = Ui.Scroll(_hcDevices);
+            _deviceScroll.ScrollChanged += (_, __) => FadeEnds(_deviceScroll, DeviceRowH);
+            _deviceScroll.Visibility = Visibility.Collapsed;
+            _deviceScroll.VerticalAlignment = VerticalAlignment.Top;
+            _deviceScroll.Margin = new Thickness(-Gap, 0, -Gap, 0);   // a lit row reaches past the words
+            Grid.SetRow(_deviceScroll, 2);
+            inner.Children.Add(_deviceScroll);
 
             BuildPeople();
             BuildActions();
@@ -1924,71 +1994,131 @@ namespace EdgeMixer
             Wake();
         }
 
+        /// <summary>The rows of a list share this much more room, in whole pixels counted from the first one.</summary>
+        static void SpreadRows(Panel list, double more)
+        {
+            for (int i = 0; i < list.Children.Count; i++)
+            {
+                var row = (FrameworkElement)list.Children[i];
+                double top = i == 0 ? 0 : Math.Round(i * more) - Math.Round((i - 1) * more);
+                if (row.Margin.Top != top) row.Margin = new Thickness(row.Margin.Left, top, row.Margin.Right, row.Margin.Bottom);
+            }
+        }
+
+        void FitLists()
+        {
+            if (_deviceListOpen && _deviceScroll.Height != DevicesH) _deviceScroll.Height = DevicesH;
+            double routes = Math.Max(0, RoutesH - RoutesPad - RoutesEnd);
+            if (_routeOpen && _routeScroll.Height != routes) _routeScroll.Height = routes;
+        }
+
         List<AudioService.OutputDevice> CardDevices() => _cardApp.IsMic ? _audio.InputDevices() : _audio.OutputDevices();
 
-        void FillDeviceList(List<AudioService.OutputDevice> devices)
+        /// <param name="again">The list is open already: it stays where it is scrolled to.</param>
+        void FillDeviceList(List<AudioService.OutputDevice> devices, bool again = false)
         {
             bool mic = _cardApp.IsMic;
             _devices = devices.ToList();
-            OutputRows(_hcDevices, _devices, NameW, -Gap, Theme.Chip, dev =>
+            if (!again) _deviceScroll.ScrollToTop();
+            OutputRows(_hcDevices, _devices, NameW, 0, Theme.Veil, dev =>
             {
                 if (!dev.IsDefault || mic) _ = mic ? SwitchInput(dev.Id) : SwitchOutput(dev.Id);   // the card does not wait for Windows. The microphone shown may not be the default one yet
                 _deviceListOpen = false;
                 SyncItems();
             });
             if (_devices.Count == 0)
-                _hcDevices.Children.Add(Ui.Styled(mic ? Loc.S("Нет микрофона", "No microphone") : Loc.S("Нет устройств вывода", "No output devices"), Ui.Style.Body, Theme.Text2));
+            {
+                var none = Ui.Styled(mic ? Loc.S("Нет микрофона", "No microphone") : Loc.S("Нет устройств вывода", "No output devices"), Ui.Style.Body, Theme.Text2);
+                none.Margin = new Thickness(Gap, 0, Gap, 0);
+                _hcDevices.Children.Add(none);
+            }
         }
 
-        /// <summary>A device came or went while the list is open.</summary>
+        static bool SameDevices(List<AudioService.OutputDevice> a, List<AudioService.OutputDevice> b) =>
+            a.Select(d => (d.Id, d.Name, d.IsDefault)).SequenceEqual(b.Select(d => (d.Id, d.Name, d.IsDefault)));
+
+        /// <summary>A device came or went while a list of them is open: that of the card, or that of the outputs for one app.</summary>
         void RefreshDeviceList()
         {
+            if (Dragging) { _listsOwed = true; return; }   // a row that is pressed stays till it is let go
+            if (!_menuOpen || !_routeOpen) _routeKey = null;   // the row of the app names its output again
+            if (_routeOpen && IsApp(_cardApp))
+            {
+                var routes = RouteChoices(_cardApp);
+                if (SameDevices(routes, _routes)) return;
+                Refocus(_hcRoutes, () => FillRoutes(_cardApp, routes), _hcRouteBtn);
+                Wake();
+                return;
+            }
             if (!_deviceListOpen || !HasDevices(_cardApp)) return;
             var now = CardDevices();
-            if (now.Select(d => (d.Id, d.IsDefault)).SequenceEqual(_devices.Select(d => (d.Id, d.IsDefault)))) return;
-            if (_focus != null && _hcDevices.IsAncestorOf(_focus)) FocusOn(_hcTitleBtn);
-            FillDeviceList(now);
+            if (SameDevices(now, _devices)) return;
+            Refocus(_hcDevices, () => FillDeviceList(now, again: true), _hcTitleBtn);
             Wake();
+        }
+
+        /// <summary>The rows are made anew; the keyboard stays on the one with the same number, or goes to what opened the list.</summary>
+        void Refocus(Panel list, Action fill, FrameworkElement opener)
+        {
+            int at = _focus == null ? -1 : list.Children.IndexOf(_focus);
+            bool within = _focus != null && list.IsAncestorOf(_focus);
+            fill();
+            if (within) FocusOn(at >= 0 && at < list.Children.Count && list.Children[at] is ABorder row ? row : opener);
         }
 
         /// <summary>The outputs for this app alone, "as in Windows" first. They roll down under their row and push the rows below out of the menu.</summary>
         void ToggleRoutes()
         {
             var app = _cardApp;
-            if (!IsApp(app)) return;
+            if (!IsApp(app) || _broughtAt != null && DateTime.Now - _broughtAt < UndoGuard) return;
             _routeOpen = !_routeOpen;
             if (_routeOpen)
             {
-                string chosen = _audio.RouteOf(app);
-                var rows = _audio.OutputDevices().Select(d => new AudioService.OutputDevice { Id = d.Id, Name = d.Name, IsDefault = d.Id == chosen }).ToList();
-                bool own = rows.Any(d => d.IsDefault);   // the chosen device may be gone
-                rows.Insert(0, new AudioService.OutputDevice { Id = null, Name = Loc.S("Как в системе", "Same as Windows"), IsDefault = !own });
-                double side = MenuPadX - RoutesPad;
-                OutputRows(_hcRoutes, rows, MenuW - 2 * MenuPadX, RoutesPad, Theme.CellHover, dev =>
-                {
-                    if (!dev.IsDefault && !_audio.Route(app, dev.Id)) { SayOutputRefused(); return; }
-                    _routeKey = null;   // the row reads its device again
-                    ToggleRoutes();
-                }, side);
+                _routeScroll.ScrollToTop();
+                FillRoutes(app, RouteChoices(app));
             }
             else if (_focus != null && _hcRoutes.IsAncestorOf(_focus)) FocusOn(_hcRouteBtn);
             Wake();
         }
 
+        List<AudioService.OutputDevice> _routes = new List<AudioService.OutputDevice>();
+
+        List<AudioService.OutputDevice> RouteChoices(AudioApp app)
+        {
+            string chosen = _audio.RouteOf(app);
+            var rows = _audio.OutputDevices().Select(d => new AudioService.OutputDevice { Id = d.Id, Name = d.Name, IsDefault = d.Id == chosen }).ToList();
+            bool own = rows.Any(d => d.IsDefault);   // the chosen device may be gone
+            rows.Insert(0, new AudioService.OutputDevice { Id = null, Name = Loc.S("Как в системе", "Same as Windows"), IsDefault = !own });
+            return rows;
+        }
+
+        void FillRoutes(AudioApp app, List<AudioService.OutputDevice> rows)
+        {
+            _routes = rows;
+            OutputRows(_hcRoutes, rows, MenuW - 2 * MenuPadX, RoutesPad, Theme.Veil, idle: OnArt ? Theme.ArtText2 : Theme.TabIdle, pick: dev =>
+            {
+                if (!dev.IsDefault && !_audio.Route(app, dev.Id)) { SayOutputRefused(); return; }
+                _routeKey = null;   // the row reads its device again
+                ToggleRoutes();
+            }, pad: MenuPadX - RoutesPad);
+        }
+
         /// <param name="margin">of a row at its sides; its text begins <paramref name="pad"/> further in</param>
-        void OutputRows(StackPanel list, List<AudioService.OutputDevice> devices, double nameW, double margin, Brush lit, Action<AudioService.OutputDevice> pick, double pad = Gap)
+        void OutputRows(StackPanel list, List<AudioService.OutputDevice> devices, double nameW, double margin, Brush lit, Action<AudioService.OutputDevice> pick, double pad = Gap, Brush idle = null)
         {
             list.Children.Clear();
             _outputNames.Clear();
             foreach (var d in devices)
             {
                 var dev = d;
-                var name = new Marquee(() => Ui.CenterIn(Ui.Styled(dev.Name, Ui.Style.Body, dev.IsDefault ? Theme.Text : Theme.TabIdle)), nameW, DeviceRowH);
+                var name = new Marquee(() => Ui.CenterIn(Ui.Styled(dev.Name, Ui.Style.Body, dev.IsDefault ? Theme.Text : idle ?? Theme.TabIdle)), nameW, DeviceRowH);
                 var row = new ABorder { Height = DeviceRowH, CornerRadius = new CornerRadius(Dim.SegPillRadius), Background = Brushes.Transparent, Cursor = Cursors.Hand, Padding = new Thickness(pad, 0, pad, 0), Margin = new Thickness(margin, 0, margin, 0), Child = name };
                 _outputNames.Add((row, name));
-                row.MouseEnter += (_, __) => { row.Background = lit; name.Hot = true; };
-                row.MouseLeave += (_, __) => { row.Background = Brushes.Transparent; name.Hot = false; };
-                Ui.Click(row, () => pick(dev));
+                Ui.Click(row, () => pick(dev), Ui.Lights(row, l =>
+                {
+                    row.Background = l == Lighting.Rest ? Brushes.Transparent : l == Lighting.Hover ? lit : Theme.Pressed(lit);
+                    name.Hot = l != Lighting.Rest;
+                }));
                 AutomationProperties.SetName(row, dev.Name + (dev.IsDefault ? Loc.S(", выбрано", ", selected") : ""));
                 list.Children.Add(row);
             }
@@ -2032,7 +2162,7 @@ namespace EdgeMixer
             _hcValues.Visibility = _deviceListOpen || multi != null ? Visibility.Collapsed : Visibility.Visible;
             _hcStreams.Visibility = multi != null ? Visibility.Visible : Visibility.Collapsed;
             if (multi != null) SyncStreamRows(multi, app);
-            _hcDevices.Visibility = _deviceListOpen ? Visibility.Visible : Visibility.Collapsed;
+            _deviceScroll.Visibility = _deviceListOpen ? Visibility.Visible : Visibility.Collapsed;
 
             _hcSlider.Tint(mute ? Theme.MutedFill(Theme.Text3.Color) : app.Mono ? Theme.Ink.Color : app.Accent, mute ? 1 : 0);
 
@@ -2060,9 +2190,9 @@ namespace EdgeMixer
             _hcRouteFold.Visibility = rolled > 0.5 ? Visibility.Visible : Visibility.Collapsed;
             _hcRouteFold.IsHitTestVisible = _routeOpen;
             _routeTurn.Angle = -90 * (1 - _routeT.Value);
-            // pointing aside it is narrower: its tip stays on the line where the switches end
-            double tip = 2.5 - 1.5 * _routeT.Value;
-            _hcRouteChev.Margin = new Thickness(Dim.Tight + tip, 1, MenuPadX - 2 - tip, 0);
+            // pointing aside it is narrower: what is seen of it always ends on the line where the switches end
+            double free = ChevAside + (ChevDown - ChevAside) * _routeT.Value;
+            _hcRouteChev.Margin = new Thickness(Dim.Tight + free - ChevDown - 1, 1, MenuPadX - free, 0);
             double extra = (RoutesH - RestH) * _routeT.Value;
             _hcMenu.Height = MenuH + extra;
             _hcBelow.Height = RouteRow ? RestH + extra : double.NaN;
@@ -2129,12 +2259,23 @@ namespace EdgeMixer
             _hcPinMark.Opacity = pin;
             _hcPinMark.Brush = OnArt ? Theme.ArtText2 : Theme.Text2;
             _hcVolIcon.OnArt = OnArt;
+            PaintOver();
             bool opens = CanOpen(app);
             _hcTitleBtn.HorizontalAlignment = opens ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;   // only the name is clicked
             _hcTitleBtn.Margin = new Thickness(0, 0, lists ? dots : after, TitleLift);
             // a title that can be clicked shows the hand cursor
             _hcTitleBtn.Cursor = lists || opens ? Cursors.Hand : null;
 
+        }
+
+        /// <summary>The gradient goes on under the menu and the voices: what is grey there would be lost in it.</summary>
+        void PaintOver()
+        {
+            Brush second = OnArt ? Theme.ArtText2 : Theme.Text2, line = OnArt ? Theme.ArtRail : Theme.Sep;
+            if (_hcRouteLine.Background == line && _peopleHead.Foreground == second && _hcHiddenNote.Foreground == second) return;
+            _hcRouteValue.Foreground = OnArt ? Theme.ArtText2 : Theme.Value;
+            _hcRouteLine.Background = _hcKeepLine.Background = _hcHeardLine.Background = line;
+            _hcHiddenNote.Foreground = _peopleHead.Foreground = second;
         }
 
         /// <summary>Everything but the main volume can be hidden from the panel.</summary>
@@ -2170,26 +2311,23 @@ namespace EdgeMixer
             // the first and the last row get only half of it, on the side of the other rows
             double End(int k) => k == 0 ? 0 : Math.Round((k == rows.Count ? k - 1 : k - 0.5) * _rowMore);
             for (int k = 0; k < rows.Count; k++) Set(rows[k], MenuRowH + End(k + 1) - End(k));
-            for (int i = 0; i < _hcRoutes.Children.Count; i++)
-            {
-                var row = (FrameworkElement)_hcRoutes.Children[i];
-                row.Margin = new Thickness(row.Margin.Left, i == 0 ? 0 : Math.Round(i * _outMore) - Math.Round((i - 1) * _outMore), row.Margin.Right, 0);
-            }
+            SpreadRows(_hcRoutes, _outMore);
         }
 
         void BuildActions()
         {
             // "Выход звука": the device of this app alone; rolls the list of outputs down under itself
-            _hcRouteValue = Ui.Styled(Loc.S("Системный", "Default"), Ui.Style.Body, Theme.Text2);
+            _hcRouteValue = Ui.Styled(Loc.S("Системный", "Default"), Ui.Style.Body, Theme.Value);
             _hcRouteValue.TextTrimming = TextTrimming.CharacterEllipsis;
             _hcRouteValue.TextAlignment = TextAlignment.Right;
             _hcRouteValue.Margin = new Thickness(Dim.Tight, 0, 0, 0);
             _hcRouteValue.VerticalAlignment = VerticalAlignment.Center;
-            var routeChev = _hcRouteChev = new VectorIcon(IconKind.ChevronDown, 14, Theme.Text3)
+            var routeChev = _hcRouteChev = new VectorIcon(IconKind.RowChevron, ChevBox, Theme.Text)
             {
                 Margin = new Thickness(Dim.Tight, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                 RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = _routeTurn = new RotateTransform(-90),
             };
+            routeChev.ClearValue(FlowDirectionProperty);   // it points along the text, so it is mirrored with it
             var route = new AGrid { Height = MenuRowH, Background = Brushes.Transparent, Cursor = Cursors.Hand };
             route.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             route.ColumnDefinitions.Add(new ColumnDefinition());
@@ -2205,15 +2343,18 @@ namespace EdgeMixer
             route.Children.Add(routeChev);
             Loc.Changed += RouteText;
             var routeCell = new Border { Background = Brushes.Transparent, CornerRadius = new CornerRadius(MenuRadius), Child = route };
-            Ui.Click(route, ToggleRoutes);
-            Loc.Name(route, "Вывод звука", "Output");
-            Access.Of(route).Name = () => Loc.S("Вывод звука", "Output") + ", " + _hcRouteValue.Text;
             var routeLine = Separator();
             routeLine.Margin = new Thickness(MenuPadX, 0, MenuPadX, 0);
-            LightRow(route, routeCell, routeLine);
+            Ui.Click(route, ToggleRoutes, LightRow(route, routeCell, Theme.Veil, routeLine));
+            Loc.Name(route, "Вывод звука", "Output");
+            Access.Of(route).Name = () => Loc.S("Вывод звука", "Output") + ", " + _hcRouteValue.Text;
             (_hcRoute, _hcRouteLine, _hcRouteBtn) = (routeCell, routeLine, route);
-            _hcRoutes = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, RoutesPad, 0, RoutesEnd) };
-            _hcRouteFold = new Border { ClipToBounds = true, Height = 0, VerticalAlignment = VerticalAlignment.Top, Child = _hcRoutes };
+            _hcRoutes = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+            _routeScroll = Ui.Scroll(_hcRoutes);
+            _routeScroll.ScrollChanged += (_, __) => FadeEnds(_routeScroll, DeviceRowH);
+            _routeScroll.VerticalAlignment = VerticalAlignment.Top;
+            _routeScroll.Margin = new Thickness(0, RoutesPad, 0, RoutesEnd);
+            _hcRouteFold = new Border { ClipToBounds = true, Height = 0, VerticalAlignment = VerticalAlignment.Top, Child = _routeScroll };
 
             AGrid Row(string ru, string en, double rightPad)
             {
@@ -2226,7 +2367,7 @@ namespace EdgeMixer
             }
             (AGrid, Toggle) Switch(string ru, string en, Action click)
             {
-                var sw = new Toggle(false, 32, 19) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, MenuPadX, 0) };
+                var sw = new Toggle(false, small: true) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, MenuPadX, 0) };
                 var row = Row(ru, en, sw.Width + MenuPadX);
                 row.Children.Add(sw);
                 Loc.Name(row, ru, en);
@@ -2245,19 +2386,18 @@ namespace EdgeMixer
             _hcUndoText.Margin = _hcHideText.Margin;
             hide.Children.Add(_hcUndoText);
             var hideCell = new Border { Background = Brushes.Transparent, CornerRadius = new CornerRadius(MenuRadius), Child = hide };
+            Border keepLine = Separator(), line = Separator();
+            keepLine.Margin = line.Margin = new Thickness(MenuPadX, 0, MenuPadX, 0);
             Ui.Click(hide, () =>
             {
                 // the second half of a double click must not bring the app straight back
                 if (_hiddenAt != null && DateTime.Now - _hiddenAt < UndoGuard) return;
                 ToggleHidden();
-            });
+            }, LightRow(hide, hideCell, Theme.Veil, line));
             Access.Of(hide).Name = () => _cardApp != null && _settings.IsHidden(_cardApp.PinKey) ? Loc.S("Вернуть в панель", "Show in panel again") : Loc.S("Скрыть из панели", "Hide from panel");
 
             route.VerticalAlignment = VerticalAlignment.Top;
             hide.VerticalAlignment = VerticalAlignment.Bottom;
-            Border keepLine = Separator(), line = Separator();
-            keepLine.Margin = line.Margin = new Thickness(MenuPadX, 0, MenuPadX, 0);
-            LightRow(hide, hideCell, line);
             (_hcKeepLine, _hcHeardLine, _hcHide) = (keepLine, line, hideCell);
             _hcRest = new StackPanel { VerticalAlignment = VerticalAlignment.Top, RenderTransform = new TranslateTransform(), Children = { _hcKeep, keepLine, _hcHeard, line, hideCell } };
             _hcBelow = new AGrid { ClipToBounds = true, Children = { _hcRest, _hcRouteFold } };
@@ -2385,14 +2525,14 @@ namespace EdgeMixer
             var body = new StackPanel();
             void AddGroup(params Action<StackPanel>[] rows)
             {
-                if (body.Children.Count > 0) body.Children.Add(new Border { Height = Dim.CardInside });
+                if (body.Children.Count > 0) body.Children.Add(new Border { Height = body.Children[^1] is TextBlock ? Dim.CardInside : Dim.FrameGap });
                 var group = new StackPanel();
                 foreach (var add in rows) add(group);
                 body.Children.Add(Cell(group));
             }
             // the panel itself
             AddGroup(
-                g => AddNav(g, "Отображение кнопок", "Buttons shown", () => "", () => PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown")),
+                g => AddNav(g, "Отображение кнопок", "Buttons shown", () => "", () => { ResetHidden(); PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown"); }),
                 g => AddNav(g, "Тема", "Theme", () => _settings.Theme == Theme.AsWindows ? Loc.S("Как в Windows", "Match Windows") : _settings.Theme == 2 ? Loc.S("Светлая", "Light") : _settings.Theme == 3 ? Loc.S("Стекло", "Glass") : Loc.S("Тёмная", "Dark"),
                             () => PushPage(_themePage, "Тема", "Theme")),
                 g => AddNav(g, "Расположение", "Position", () => _settings.LeftEdge ? Loc.S("Слева", "Left") : Loc.S("Справа", "Right"),
@@ -2418,7 +2558,7 @@ namespace EdgeMixer
 
             // sub-pages: a single cell of choices with a check mark on the current one
             _langPage = ChoicePage(Loc.Languages.Select(l => (l.name, l.name, (Func<bool>)(() => Loc.Lang == l.code), (Action)(() => SetLanguage(l.code)))).ToArray());
-            _themePage = ChoicePage(new (string ru, string en, Func<bool> on, Action pick)[]
+            _themePage = BuildThemePage(new (string ru, string en, Func<bool> on, Action pick)[]
             {
                 ("Как в Windows", "Match Windows", () => _settings.Theme == Theme.AsWindows, () => SetTheme(Theme.AsWindows)),
                 ("Тёмная", "Dark", () => _settings.Theme == 0, () => SetTheme(0)),
@@ -2436,9 +2576,8 @@ namespace EdgeMixer
             _buttonsPage = BuildButtonsPage();
             _alertsPage = BuildAlertsPage();
             _playerPage = BuildPlayerPage();
-            _hiddenPage = BuildHiddenPage();
             _keysPage = BuildHotkeysPage();
-            _subPages = new[] { _buttonsPage, _alertsPage, _langPage, _themePage, _placePage, _playerPage, _hiddenPage, _keysPage };
+            _subPages = new[] { _buttonsPage, _alertsPage, _langPage, _themePage, _placePage, _playerPage, _keysPage };
             foreach (var p in _subPages.Prepend(_rootPage))
             {
                 p.RenderTransform = new TranslateTransform();
@@ -2458,7 +2597,7 @@ namespace EdgeMixer
 
         Grid _pages;
         ScrollViewer _rootScroll;
-        FrameworkElement _rootPage, _buttonsPage, _alertsPage, _langPage, _themePage, _placePage, _playerPage, _hiddenPage;
+        FrameworkElement _rootPage, _buttonsPage, _alertsPage, _langPage, _themePage, _placePage, _playerPage;
         FrameworkElement[] _subPages;
         /// <summary>The pages opened from the settings list, the top one last, each with the row the keyboard was on.</summary>
         readonly List<(FrameworkElement Page, string Ru, string En, FrameworkElement From)> _opened = new();
@@ -2589,25 +2728,24 @@ namespace EdgeMixer
 
         const double HiddenIcon = 21.5, HiddenTextX = CellPadX + HiddenIcon + Gap;
 
-        /// <summary>A hidden app. The rows come in one after another; a click brings the app back, and its row leaves
-        /// to the right, where the column is.</summary>
+        /// <summary>A hidden app. The rows come with their page and have no entrance of their own; a click brings the app back,
+        /// and its row slides out to the right, where the column is, just as a page does.</summary>
         sealed class HiddenRow
         {
             public readonly HiddenApp App;
             public readonly Grid Root = new AGrid { ClipToBounds = true, Background = Brushes.Transparent, Cursor = Cursors.Hand };
-            public readonly Tween Appear = new Tween(0), Size = new Tween(1);
+            public readonly Tween Appear = new Tween(1), Size = new Tween(1);
             public bool Leaving;
             readonly Tween _hover = new Tween(0);
             readonly Border _line, _highlight;
             public double LineOpacity => _line.Opacity;
+            public Border Highlight => _highlight;   // for the self-test
             readonly Grid _content;
             readonly TranslateTransform _shift = new TranslateTransform();
-            readonly ScaleTransform _iconScale = new ScaleTransform(1, 1);
 
-            public HiddenRow(HiddenApp app, ImageSource icon, string name, int order, Action<HiddenRow> click)
+            public HiddenRow(HiddenApp app, ImageSource icon, string name, Action<HiddenRow> click)
             {
                 App = app;
-                Appear.Go(1, 300, 120 + 45 * Math.Min(order, 8), Curve.CubicOut, always: true);
                 // the line starts where the text does
                 _line = new Border { Height = 1, Background = Theme.Sep, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(HiddenTextX, 0, CellPadX, 0) };
                 _highlight = new Border { Background = Theme.CellHover, Margin = new Thickness(0, 1, 0, 0), Opacity = 0 };
@@ -2616,8 +2754,6 @@ namespace EdgeMixer
                 pic.HorizontalAlignment = HorizontalAlignment.Left;
                 pic.VerticalAlignment = VerticalAlignment.Center;
                 pic.Margin = new Thickness(CellPadX, 0, 0, 0);
-                pic.RenderTransformOrigin = new Point(0.5, 0.5);
-                pic.RenderTransform = _iconScale;
                 var t = RowTitle(name);
                 t.VerticalAlignment = VerticalAlignment.Center;
                 t.Margin = new Thickness(HiddenTextX, 0, CellPadX, 0);
@@ -2629,9 +2765,12 @@ namespace EdgeMixer
                 Root.Children.Add(_line);
                 Root.Children.Add(_content);
                 AutomationProperties.SetName(Root, Loc.S("Вернуть ", "Show ") + name);
-                Root.MouseEnter += (_, __) => _hover.Go(1, 140, always: true);
-                Root.MouseLeave += (_, __) => _hover.Go(0, 220, always: true);
-                Ui.Click(Root, () => { if (!Leaving) click(this); });
+                Ui.Click(Root, () => { if (!Leaving) click(this); }, Ui.Lights(Root, l =>
+                {
+                    _highlight.Background = l == Lighting.Pressed ? Theme.Pressed(Theme.CellHover) : Theme.CellHover;
+                    double to = l == Lighting.Rest ? 0 : 1;
+                    if (_hover.Target != to) _hover.Go(to, to == 1 ? 140 : 220, always: true);
+                }, () => !Leaving));
                 Access.Of(Root).Enabled = () => !Leaving;
             }
 
@@ -2639,8 +2778,8 @@ namespace EdgeMixer
             {
                 Leaving = true;
                 _hover.Go(0, 220, always: true);
-                Appear.Go(0, 220, curve: Curve.EaseInOut, always: true);
-                Size.Go(0, 300, 90, Curve.EaseInOut);
+                Appear.Go(0, Spring.Reduced ? NavFadeMs : NavMs, curve: Curve.Page, always: true);
+                Size.Go(0, NavMs, curve: Curve.Page);
             }
 
             /// <summary>How much the row is lit up under the pointer, 0..1.</summary>
@@ -2656,19 +2795,25 @@ namespace EdgeMixer
                 _line.Opacity = Math.Min(s, above) * (1 - Math.Max(Lit, aboveLit));
                 _highlight.Opacity = Lit;
                 _content.Opacity = a;
-                if (Spring.Reduced) { _shift.X = _shift.Y = 0; _iconScale.ScaleX = _iconScale.ScaleY = 1; return moving; }
-                _shift.X = Leaving ? 48 * (1 - a) : 0;
-                _shift.Y = Leaving ? 0 : 10 * (1 - a);
-                _iconScale.ScaleX = _iconScale.ScaleY = (Leaving ? 1 : 0.7 + 0.3 * a) * (1 + 0.1 * _hover.Value);
+                _shift.X = Spring.Reduced ? 0 : Root.ActualWidth * (1 - a);
                 return moving;
             }
         }
 
         readonly List<HiddenRow> _hiddenRows = new List<HiddenRow>();
         readonly StackPanel _hiddenList = new StackPanel { Margin = new Thickness(0, -1, 0, 0) };   // the line above the first row stays outside
+        ScrollViewer _hiddenView;
         Border _hiddenCell;
+        TextBlock _hiddenCaption, _hiddenNone, _hiddenNote;
+        FrameworkElement _shownCell;
+        const double HiddenRowH = CellRowH + 1;   // with the line above it
+        const double CaptionTop = 19, CaptionBottom = 5;   // CardEdge above the capital letters and Gap under them
+        /// <summary>How high the list is, and how far it is scrolled.</summary>
+        readonly Tween _hiddenH = new Tween(CellRowH), _hiddenY = new Tween(0);
+        int _hiddenTop;    // rows scrolled away
+        int _hiddenWheel;
+        long _hiddenWheelAt;
 
-        /// <summary>"Отображение кнопок": which buttons the column shows, and the apps hidden from it.</summary>
         /// <summary>One setting with two switches: "Плеер" among the buttons and, the other way round, "Скрыть Плеер" on the page of the player.</summary>
         void SetPlayerShown(bool on)
         {
@@ -2677,6 +2822,7 @@ namespace EdgeMixer
             SyncItems();
         }
 
+        /// <summary>"Отображение кнопок": which buttons the column shows, and under a caption the apps hidden from it.</summary>
         FrameworkElement BuildButtonsPage()
         {
             var shown = new StackPanel();
@@ -2712,22 +2858,18 @@ namespace EdgeMixer
                 _settings.HideInactive = on;
                 SyncItems();
             });
-            return new Border
+            _shownCell = Cell(shown);
+            _hiddenCaption = Loc.Bind(Ui.Styled("", Ui.Style.Section, Theme.Text), "Скрытые приложения", "Hidden apps");
+            _hiddenCaption.Margin = new Thickness(CellPadX, CaptionTop, CellPadX, CaptionBottom);
+            _hiddenNote = SectionFooter("Нажмите на приложение, чтобы вернуть его в панель", "Click an app to bring it back to the panel");
+            var page = new Border
             {
                 Background = Theme.Page,
-                Child = Ui.Scroll(new StackPanel
-                {
-                    Background = Brushes.Transparent,
-                    Children =
-                    {
-                        Cell(shown),
-                        new Border { Height = Dim.CardInside },
-                        NavRow("Скрытые приложения", "Hidden apps", () => _settings.Hidden.Count > 0 ? _settings.Hidden.Count.ToString() : "",
-                               () => { ResetHiddenPage(); PushPage(_hiddenPage, "Скрытые приложения", "Hidden apps"); },
-                               () => _settings.Hidden.Count > 0),
-                    },
-                }),
+                Child = Ui.Scroll(new StackPanel { Background = Brushes.Transparent, Children = { _shownCell, _hiddenCaption, BuildHidden(), _hiddenNote } }),
             };
+            // before the page itself, which scrolls on a low screen once the list has nothing left to show
+            page.PreviewMouseWheel += (_, e) => { if (_hiddenCell.IsMouseOver || e.OriginalSource is DependencyObject d && _hiddenCell.IsAncestorOf(d)) e.Handled = WheelHidden(e.Delta); };
+            return page;
         }
 
         readonly StackPanel _monitorHost = new StackPanel();
@@ -2752,7 +2894,7 @@ namespace EdgeMixer
                             (() => Loc.S("Левый край", "Left edge"), () => _settings.LeftEdge, () => SetPlace(true, _settings.Monitor)),
                         }),
                         _monitorHost,
-                        new Border { Height = Dim.CardInside },
+                        new Border { Height = Dim.FrameGap },
                         Cell(touch), SectionFooter("Наведите курсор на любое место выбранного края", "Point at any spot on the chosen edge"),
                     },
                 }),
@@ -2767,7 +2909,7 @@ namespace EdgeMixer
             _monitorsShown = now;
             _monitorHost.Children.Clear();
             if (all.Count < 2) return;
-            _monitorHost.Children.Add(new Border { Height = Dim.CardInside });
+            _monitorHost.Children.Add(new Border { Height = Dim.FrameGap });
             _monitorHost.Children.Add(ChoiceCell(all.Select((m, i) =>
             {
                 string number = new string(m.Name.Where(char.IsDigit).ToArray());
@@ -2793,7 +2935,8 @@ namespace EdgeMixer
 
         readonly StackPanel _browserHost = new StackPanel();
         List<(string Exe, string Name)> _browsers;
-        List<(string Exe, string Name)> Browsers() => _test ? new() { ("chrome.exe", "Google Chrome"), ("msedge.exe", "Microsoft Edge") } : SourceOpener.Browsers();
+        List<(string Exe, string Name)> _testBrowsers;
+        List<(string Exe, string Name)> Browsers() => _testBrowsers?.ToList() ?? (_test ? new() { ("chrome.exe", "Google Chrome"), ("msedge.exe", "Microsoft Edge") } : SourceOpener.Browsers());
         string PlayerAppName() => _settings.PlayerApp == "" ? Loc.S("Авто", "Auto")
             : (_browsers ??= Browsers()).FirstOrDefault(b => b.Exe == _settings.PlayerApp).Name ?? System.IO.Path.GetFileNameWithoutExtension(_settings.PlayerApp);
 
@@ -2826,7 +2969,7 @@ namespace EdgeMixer
             return new Border { Background = Theme.Page, Child = Ui.Scroll(new StackPanel { Background = Brushes.Transparent, Children =
             {
                 Cell(hide),
-                new Border { Height = Dim.CardInside },
+                new Border { Height = Dim.FrameGap },
                 _browserHost,
                 SectionFooter("Авто: сначала Spotify, иначе то, что играет", "Auto: Spotify first, otherwise whatever is playing"),
                 SectionFooter("Музыка на сайте? Выберите для неё отдельный браузер и открывайте в нём только её, например Spotify в Edge. Плеер останется за ним, даже если в другом браузере играет видео. Громкость тоже будет отдельной",
@@ -2849,63 +2992,125 @@ namespace EdgeMixer
             text.VerticalAlignment = VerticalAlignment.Center;
             text.Margin = new Thickness(CellPadX, 0, CellPadX, 0);
             sample.Child = text;
-            LightRow(sample, sample, line);
-            Ui.Click(sample, TestNotification);
+            Ui.Click(sample, TestNotification, LightRow(sample, sample, line));
             Loc.Name(sample, "Тестовое уведомление", "Test notification");
             Access.Of(sample).Radius = CellRadius;
             alerts.Children.Add(sample);
             return new Border { Background = Theme.Page, Child = Ui.Scroll(new StackPanel { Background = Brushes.Transparent, Children = { Cell(alerts) } }) };
         }
 
-        FrameworkElement BuildHiddenPage()
+        FrameworkElement BuildHidden()
         {
-            var clip = new Grid { ClipToBounds = true };
-            clip.Children.Add(_hiddenList);
+            _hiddenView = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false, Content = _hiddenList };
+            _hiddenNone = Loc.Bind(RowTitle(""), "Скрытых приложений нет", "No hidden apps");
+            _hiddenNone.Foreground = Theme.Text3;
+            _hiddenNone.VerticalAlignment = VerticalAlignment.Center;
+            _hiddenNone.Margin = new Thickness(CellPadX, 0, CellPadX, 0);
+            var clip = new Grid { ClipToBounds = true, Background = Brushes.Transparent, Children = { _hiddenNone, _hiddenView } };
             clip.SizeChanged += (_, e) =>
             {
                 double r = Math.Min(CellRadius, e.NewSize.Height / 2);
                 clip.Clip = new RectangleGeometry(new Rect(e.NewSize), r, r);
             };
-            _hiddenCell = Cell(clip);
-            return new Border
+            // the keyboard: the row comes whole into the list, then the list into the page
+            _hiddenList.RequestBringIntoView += (_, e) =>
             {
-                Background = Theme.Page,
-                Child = Ui.Scroll(new StackPanel
-                {
-                    Background = Brushes.Transparent,
-                    Children = { _hiddenCell, SectionFooter(
-                        "Нажмите на приложение, чтобы вернуть его в панель",
-                        "Click an app to bring it back to the panel") },
-                }),
+                int at = _hiddenRows.FindIndex(r => r.Root == e.TargetObject);
+                if (at < 0) return;
+                e.Handled = true;
+                int whole = HiddenWhole;
+                if (at < _hiddenTop) ScrollHidden(at);
+                else if (at >= _hiddenTop + whole) ScrollHidden(at - whole + 1);
+                _hiddenCell.BringIntoView();
             };
+            return _hiddenCell = Cell(clip);
         }
 
-        void ResetHiddenPage()
+        int HiddenCount => _hiddenRows.Count(r => !r.Leaving);
+
+        /// <summary>What the page leaves for the list: the panel never grows for it.</summary>
+        double HiddenRoom()
+        {
+            var width = new Size(SettingsTotalW - PanelPadL - G, double.PositiveInfinity);
+            double taken = 0;
+            foreach (var el in new FrameworkElement[] { _shownCell, _hiddenCaption, _hiddenNote }) { el.Measure(width); taken += el.DesiredSize.Height; }
+            return (_bigShown == Big.Settings ? PanelH : SettingsH) - Dim.PanelBody - Dim.PanelFooter - taken;
+        }
+
+        /// <summary>How many rows are seen whole when not all of them fit; there is half of one more, which tells that the list goes
+        /// on. On a low screen at least two, and the page scrolls.</summary>
+        int HiddenWhole => Math.Max(2, (int)((HiddenRoom() - CellRowH / 2) / HiddenRowH));
+
+        double HiddenNeeds(int rows) => Math.Max(1, rows) * HiddenRowH - 1;
+
+        double HiddenFit(int rows)
+        {
+            double needs = HiddenNeeds(rows), cut = HiddenWhole * HiddenRowH + CellRowH / 2;
+            return needs <= Math.Max(HiddenRoom(), cut) ? needs : cut;
+        }
+
+        /// <summary>By whole rows, so that half of one is always seen at the bottom; at the very end the last one is whole and the half is at the top.</summary>
+        void ScrollHidden(int top)
+        {
+            int rows = HiddenCount;
+            double most = HiddenNeeds(rows) - HiddenFit(rows);
+            _hiddenTop = Math.Clamp(top, 0, most < 0.5 ? 0 : (int)Math.Ceiling(most / HiddenRowH));
+            double to = Math.Min(_hiddenTop * HiddenRowH, most);
+            if (to != _hiddenY.Target) _hiddenY.Go(to, NavMs, curve: Curve.Page);
+            Wake();
+        }
+
+        /// <returns>false when the list has nothing more to show that way</returns>
+        bool WheelHidden(int delta)
+        {
+            long now = Environment.TickCount64;
+            if (now - _hiddenWheelAt > 400 || Math.Sign(delta) != Math.Sign(_hiddenWheel)) _hiddenWheel = 0;   // a new movement
+            _hiddenWheelAt = now;
+            int before = _hiddenTop;
+            _hiddenWheel += delta;
+            int rows = _hiddenWheel / 120;   // touchpads send small parts of a notch
+            _hiddenWheel -= rows * 120;
+            if (rows == 0) return HiddenNeeds(HiddenCount) > HiddenFit(HiddenCount);
+            ScrollHidden(_hiddenTop - rows);
+            return _hiddenTop != before;
+        }
+
+        /// <summary>The app is back in the panel.</summary>
+        void Unhide(string key)
+        {
+            _settings.Hidden.RemoveAll(h => h.Key == key);
+            Persist();
+            foreach (var r in _resync) r();
+        }
+
+        /// <summary>The rows as the settings have them now, from the first one.</summary>
+        void ResetHidden()
         {
             _hiddenRows.Clear();
             _hiddenList.Children.Clear();
-            int order = 0;
             foreach (var h in _settings.Hidden)
             {
                 // the icon it runs with, else the one on the disk; a program that was deleted has none
                 var running = _audio.AllApps.FirstOrDefault(a => a.PinKey == h.Key);
                 var icon = running?.VisibleIcon ?? (h.Path != null && System.IO.File.Exists(h.Path) ? IconColors.Trim(AudioService.LoadIcon(h.Path) as BitmapSource) : null);
-                var row = new HiddenRow(h, icon, DisplayName(h), order++, r =>
+                var row = new HiddenRow(h, icon, DisplayName(h), r =>
                 {
-                    _settings.Hidden.RemoveAll(x => x.Key == r.App.Key);
-                    Persist();
-                    foreach (var s in _resync) s();
+                    Unhide(r.App.Key);
                     r.Leave();
+                    ScrollHidden(_hiddenTop);
                 });
                 _hiddenRows.Add(row);
                 _hiddenList.Children.Add(row.Root);
             }
+            _hiddenTop = 0;
+            _hiddenY.Snap(0);
+            _hiddenH.Snap(HiddenFit(HiddenCount));
             StepHidden(0);
         }
 
         bool StepHidden(double dt)
         {
-            if (_hiddenRows.Count == 0) return false;
+            if (_subPage != _buttonsPage && dt > 0) return false;
             bool moving = false;
             double above = 0, aboveLit = 0;
             foreach (var r in _hiddenRows) { moving |= r.Step(dt, above, aboveLit); above = r.Size.Value; aboveLit = r.Lit; }
@@ -2914,8 +3119,21 @@ namespace EdgeMixer
                 _hiddenRows.Remove(r);
                 _hiddenList.Children.Remove(r.Root);
             }
-            _hiddenCell.Opacity = _hiddenRows.Any(r => !r.Leaving) ? 1 : above;   // the card goes with its last row
-            if (_hiddenRows.Count == 0 && _subPage == _hiddenPage) PopPage();     // everything is back in the panel
+            // the room changes with the language, the VPN row and an update; only a row that leaves takes its time
+            double fit = HiddenFit(HiddenCount);
+            if (Math.Abs(fit - _hiddenH.Target) > 0.01)
+            {
+                if (_hiddenRows.Any(r => r.Leaving)) _hiddenH.Go(fit, NavMs, curve: Curve.Page); else _hiddenH.Snap(fit);
+                ScrollHidden(_hiddenTop);
+            }
+            moving |= _hiddenH.Step(dt) | _hiddenY.Step(dt);
+            _hiddenCell.Height = _hiddenH.Value;
+            _hiddenView.ScrollToVerticalOffset(_hiddenY.Value);
+            double shown = _hiddenRows.Count > 0 ? _hiddenRows.Max(r => r.Appear.Value) : 0;
+            _hiddenNone.Opacity = 1 - shown;
+            _hiddenNone.Visibility = shown < 0.995 ? Visibility.Visible : Visibility.Hidden;
+            _hiddenNote.Opacity = shown;
+            _hiddenNote.Visibility = shown > 0.005 ? Visibility.Visible : Visibility.Hidden;   // it keeps its place
             return moving;
         }
 
@@ -3091,19 +3309,12 @@ namespace EdgeMixer
             _rootScroll.ScrollToTop();
         }
 
-        /// <summary>A row that opens a sub-page: title, current value (Secondary Label) and a "›" chevron.</summary>
-        FrameworkElement NavRow(string ru, string en, Func<string> value, Action open, Func<bool> enabled = null)
-        {
-            var row = NavRow(ru, en, value, open, Theme.Cell, enabled);
-            row.CornerRadius = new CornerRadius(CellRadius);
-            return row;
-        }
-
-        /// <summary>The same row as one of several in a cell: lit up, it hides the separators that touch it.</summary>
+        /// <summary>A row that opens a sub-page: title, current value (Secondary Label) and a "›" chevron. One of several in a cell: lit up, it hides the separators that touch it.</summary>
         void AddNav(StackPanel host, string ru, string en, Func<string> value, Action open)
         {
             if (host.Children.Count > 0) host.Children.Add(Separator());
-            var row = NavRow(ru, en, value, open, Brushes.Transparent);
+            ABorder row = null;
+            row = NavRow(ru, en, value, open, Brushes.Transparent, light: Lit);
             host.Children.Add(row);
             void Lines(double opacity)
             {
@@ -3111,36 +3322,36 @@ namespace EdgeMixer
                 if (at > 0) host.Children[at - 1].Opacity = opacity;
                 if (at < host.Children.Count - 1) host.Children[at + 1].Opacity = opacity;
             }
-            row.MouseEnter += (_, __) =>
+            void Lit(bool on)
             {
+                if (!on) { Lines(1); return; }
                 int at = host.Children.IndexOf(row);
                 double top = at == 0 ? CellRadius : 0, end = at == host.Children.Count - 1 ? CellRadius : 0;
                 row.CornerRadius = new CornerRadius(top, top, end, end);
                 Lines(0);
-            };
-            row.MouseLeave += (_, __) => Lines(1);
+            }
         }
 
-        ABorder NavRow(string ru, string en, Func<string> value, Action open, Brush rest, Func<bool> enabled = null)
+        ABorder NavRow(string ru, string en, Func<string> value, Action open, Brush rest, Action<bool> light = null)
         {
-            enabled ??= () => true;
             var row = new ABorder { Height = CellRowH, Background = rest, Cursor = Cursors.Hand };
-            var g = new Grid { Margin = new Thickness(CellPadX, 0, CellPadX - 2, 0) };
+            var g = new Grid { Margin = new Thickness(CellPadX, 0, CellPadX, 0) };
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var t = Loc.Bind(RowTitle(""), ru, en);
             t.VerticalAlignment = VerticalAlignment.Center;
             g.Children.Add(t);
-            var val = Ui.Styled(value(), Ui.Style.Body, Theme.Text2);
+            var val = Ui.Styled(value(), Ui.Style.Body, Theme.Value);
             val.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(val, 1);
             g.Children.Add(val);
             _resync.Add(() => val.Text = value());
             Loc.Changed += () => val.Text = value();
-            var chev = new VectorIcon(IconKind.ChevronDown, 14, Theme.Text3)
+            // as strong as the title already, so it does not light up under the pointer
+            var chev = new VectorIcon(IconKind.RowChevron, ChevBox, Theme.Text)
             {
-                Margin = new Thickness(Dim.Tight, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(Dim.Tight, 1, -ChevAside, 0), VerticalAlignment = VerticalAlignment.Center,
                 RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(-90),
             };
             chev.ClearValue(FlowDirectionProperty);   // points where the page comes from, so it is mirrored too
@@ -3148,22 +3359,12 @@ namespace EdgeMixer
             g.Children.Add(chev);
             row.Child = g;
             Loc.Name(row, ru, en);
-            // disabled (e.g. no hidden apps): Tertiary Label text, no hover, no click
-            void State()
+            Ui.Click(row, open, Ui.Lights(row, l =>
             {
-                bool on = enabled();
-                t.Foreground = on ? Theme.Text : Theme.Text3;
-                chev.Opacity = on ? 1 : 0.5;
-                row.Cursor = on ? Cursors.Hand : null;
-                if (!on) { row.Background = rest; chev.Hot = false; }
-            }
-            State();
-            _resync.Add(State);
-            row.MouseEnter += (_, __) => { if (!enabled()) return; row.Background = Theme.CellHover; chev.Hot = true; };
-            row.MouseLeave += (_, __) => { row.Background = rest; chev.Hot = false; };
-            Ui.Click(row, () => { if (enabled()) open(); });
+                row.Background = l == Lighting.Rest ? rest : l == Lighting.Hover ? Theme.CellHover : Theme.Pressed(Theme.CellHover);
+                light?.Invoke(l != Lighting.Rest);
+            }));
             var acc = Access.Of(row);
-            acc.Enabled = enabled;
             acc.Radius = CellRadius;
             acc.Name = () => Loc.S(ru, en) + (value() is { Length: > 0 } v ? ", " + v : "");
             return row;
@@ -3209,8 +3410,7 @@ namespace EdgeMixer
                 g.Children.Add(check);
                 checks.Add((check, it.on));
                 row.Child = g;
-                LightRow(row, row, lines[i], lines[i + 1]);
-                Ui.Click(row, () => { it.pick(); Sync(); });
+                Ui.Click(row, () => { it.pick(); Sync(); }, LightRow(row, row, lines[i], lines[i + 1]));
                 Access.Of(row).Radius = CellRadius;
                 Access.Of(row).Name = () => it.name() + (it.on() ? Loc.S(", выбрано", ", selected") : "");
                 list.Children.Add(row);
@@ -3226,17 +3426,14 @@ namespace EdgeMixer
         /// <summary>Hairline between rows, inset to the text like in iOS.</summary>
         static Border Separator() => new Border { Height = 1, Background = Theme.Sep, Margin = new Thickness(CellPadX, 0, CellPadX, 0), IsHitTestVisible = false };
 
-        /// <summary>Lights a row of a list up under the pointer; the separators that touch it are hidden meanwhile.</summary>
-        static void LightRow(UIElement row, Border paint, params Border[] lines)
+        /// <summary>Lights a row of a list up under the pointer and while it is pressed; the separators that touch it are hidden meanwhile.
+        /// Returns the press for <see cref="Ui.Click"/>.</summary>
+        static Action<bool> LightRow(FrameworkElement row, Border paint, params Border[] lines) => LightRow(row, paint, Theme.CellHover, lines);
+        static Action<bool> LightRow(FrameworkElement row, Border paint, Brush lit, params Border[] lines) => Ui.Lights(row, l =>
         {
-            void Set(bool lit)
-            {
-                paint.Background = lit ? Theme.CellHover : Brushes.Transparent;
-                foreach (var l in lines) if (l != null) l.Opacity = lit ? 0 : 1;
-            }
-            row.MouseEnter += (_, __) => Set(true);
-            row.MouseLeave += (_, __) => Set(false);
-        }
+            paint.Background = l == Lighting.Rest ? Brushes.Transparent : l == Lighting.Hover ? lit : Theme.Pressed(lit);
+            foreach (var line in lines) if (line != null) line.Opacity = l == Lighting.Rest ? 1 : 0;
+        });
 
         /// <summary>Explanation under a settings cell, like an iOS footnote: Geist 13 / 18, Secondary Label, lined up
         /// with the text inside the cells.</summary>
@@ -3271,7 +3468,7 @@ namespace EdgeMixer
             row.Children.Add(text);
             if (value != null)
             {
-                var val = Ui.Styled(value(), Ui.Style.Body, Theme.Text2);
+                var val = Ui.Styled(value(), Ui.Style.Body, Theme.Value);
                 val.VerticalAlignment = VerticalAlignment.Center;
                 val.Margin = new Thickness(0, 0, Dim.Tight + 2, 0);
                 Grid.SetColumn(val, 1);
