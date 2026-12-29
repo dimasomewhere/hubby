@@ -197,7 +197,7 @@ namespace EdgeMixer
         static readonly TimeSpan Every = TimeSpan.FromMinutes(1), Hold = TimeSpan.FromMinutes(5), Stranger = TimeSpan.FromMinutes(10), Answer = TimeSpan.FromMilliseconds(300), Whole = TimeSpan.FromSeconds(5);
         const ushort CompX = 0x3554, Atk = 0x373B, SteelSeries = 0x1038;
 
-        public static readonly IReadOnlyList<HidModel> Models = List().Concat(CompXModels()).Concat(BrandModels()).Concat(MiceModels()).Concat(KeyboardModels()).Concat(HeadsetModels()).Concat(PadModels()).ToList();
+        public static readonly IReadOnlyList<HidModel> Models = List().Concat(CompXModels()).Concat(BrandModels()).Concat(MiceModels()).Concat(KeyboardModels()).Concat(HeadsetModels()).Concat(PadModels()).Concat(HubModels()).ToList();
         static readonly Dictionary<(ushort, ushort), HidModel> Known = Models.ToDictionary(m => (m.Vendor, m.Product));
 
         static IEnumerable<HidModel> List()
