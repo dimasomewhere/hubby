@@ -14,7 +14,7 @@ namespace EdgeMixer
     sealed class DevicesPanel : Canvas
     {
         public const double TotalW = 448;   // as wide as the settings
-        const double PadL = Dim.CardEdge, W = TotalW - PadL - Dim.G, RowH = Dim.Ring + 10, Gap = 8, Pitch = RowH + Gap, Radius = 22;
+        const double PadL = Dim.CardEdge, W = TotalW - PadL - Dim.G, RowH = Dim.Ring + 10, Gap = Dim.FrameGap, Pitch = RowH + Gap, Radius = Dim.FrameRadius;
         const double RingX = Dim.FramePad, NameX = RingX + Dim.Ring + Dim.Gap, PadR = Dim.FramePad, PercentW = 44, NameW = W - NameX - Dim.Gap - PercentW - PadR;
         /// <summary>How much wider the padding on the side of the rounded end is.</summary>
         public const double PadMore = PadL - Dim.G;
@@ -42,7 +42,7 @@ namespace EdgeMixer
                 if (Loc.Rtl) Name.AlignRight();
                 SetLeft(Name, NameX);
                 c.Children.Add(Name);
-                Percent = Ui.Tabular(Ui.Styled("", Ui.Style.Body, Theme.Text2));
+                Percent = Ui.Styled("", Ui.Style.Body, Theme.Value);
                 Percent.Width = PercentW;
                 Percent.TextAlignment = TextAlignment.Right;
                 SetLeft(Percent, W - PadR - PercentW);
@@ -62,7 +62,7 @@ namespace EdgeMixer
                 Device = d;
                 _ring.Update(d);
                 Percent.Text = d.Percent + "%";
-                Percent.Foreground = d.Low ? Theme.Warning : Theme.Text2;
+                Percent.Foreground = d.Low ? Theme.Warning : Theme.Value;
             }
 
             public bool Step(double dt, bool focused)
