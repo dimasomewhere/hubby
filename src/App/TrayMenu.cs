@@ -20,9 +20,10 @@ namespace EdgeMixer
         static SolidColorBrush TrayBg => Theme.HighContrast ? Theme.Bg : TrayDark[0];
         static SolidColorBrush TrayEdge => Theme.HighContrast ? Theme.Sep : TrayDark[1];
         static SolidColorBrush TrayHover => Theme.HighContrast ? Theme.ChipHover : TrayDark[2];
+        static SolidColorBrush TrayPress => Theme.HighContrast ? TrayHover : TrayDark[5];
         static SolidColorBrush TrayText => Theme.HighContrast ? Theme.Text : TrayDark[3];
         static SolidColorBrush TrayText2 => Theme.HighContrast ? Theme.Text2 : TrayDark[4];
-        static readonly SolidColorBrush[] TrayDark = { Frozen(0x121212), Frozen(0x343437), Frozen(0x2C2C2F), Frozen(0xFFFFFF), Frozen(0xEBEBF5, 153) };
+        static readonly SolidColorBrush[] TrayDark = { Frozen(0x121212), Frozen(0x343437), Frozen(0x242424), Frozen(0xFFFFFF), Frozen(0xEBEBF5, 153), Frozen(0x292929) };
         Window _tray;
         Popup _traySub;
         ABorder _trayLit;               // the row under the pointer or chosen with the arrows
@@ -37,6 +38,13 @@ namespace EdgeMixer
             // the keyboard stays with the menu window, so a screen reader is told which row it is
             System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(row)?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.AutomationFocusChanged);
         }
+
+        /// <summary>The press of a row for <see cref="Ui.Click"/>; what is lit follows the pointer and the arrows as before.</summary>
+        Action<bool> PressTray(ABorder row) => Ui.Lights(row, l =>
+        {
+            if (l == Lighting.Pressed && _trayLit != row) LightTray(row);
+            row.Background = l == Lighting.Rest ? Brushes.Transparent : l == Lighting.Hover ? TrayHover : TrayPress;
+        });
 
         static SolidColorBrush Frozen(uint rgb, byte a = 255)
         {
@@ -68,7 +76,7 @@ namespace EdgeMixer
             {
                 var row = TrayItem(text, keys, null, false);
                 row.MouseEnter += (_, __) => { CloseSub(); LightTray(row); };
-                Ui.Click(row, () => { w.Close(); act(); });
+                Ui.Click(row, () => { w.Close(); act(); }, PressTray(row));
                 list.Children.Add(row);
             }
             Item(Loc.S("Показать панель", "Show panel"), PanelHotkey, ShowPanel);
@@ -100,7 +108,7 @@ namespace EdgeMixer
                     {
                         w.Close();
                         if (!d.IsDefault) _ = SwitchOutput(d.Id);
-                    });
+                    }, PressTray(row));
                     row.MouseEnter += (_, __) => LightTray(row);
                     subList.Children.Add(row);
                 }
@@ -114,7 +122,7 @@ namespace EdgeMixer
                 sub.Child.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(Spring.Reduced ? 0 : 110)));
             }
             output.MouseEnter += (_, __) => { OpenSub(); LightTray(output); };
-            Ui.Click(output, OpenSub);
+            Ui.Click(output, OpenSub, PressTray(output));
             list.Children.Add(output);
 
             list.Children.Add(TraySeparator());
@@ -197,7 +205,11 @@ namespace EdgeMixer
             Grid.SetColumn(t, 1);
             g.Children.Add(t);
             FrameworkElement right = null;
-            if (!string.IsNullOrEmpty(keys)) right = Ui.Styled(keys, Ui.Style.Footnote, TrayText2);
+            if (!string.IsNullOrEmpty(keys))
+            {
+                right = Ui.Styled(keys, Ui.Style.Footnote, TrayText2);
+                right.FlowDirection = FlowDirection.LeftToRight;   // "`" at the end of the keys stays there in Arabic too
+            }
             else if (chevron)
             {
                 right = new VectorIcon(IconKind.ChevronDown, 12, TrayText2) { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(90) };
