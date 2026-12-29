@@ -38,7 +38,7 @@ namespace EdgeMixer
         public bool BatteryAlerts { get; set; } = true;
         /// <summary>The handle tells about sound devices that come and go (missing in older settings files: on).</summary>
         public bool DeviceAlerts { get; set; } = true;
-        /// <summary>Asks GitHub for a newer version at the start and once a day (missing in older settings files: on).</summary>
+        /// <summary>Asks GitHub for a newer version at the start, when the settings open, every four hours and after sleep (missing in older settings files: on).</summary>
         public bool CheckUpdates { get; set; } = true;
         /// <summary>The hints about the mouse were seen.</summary>
         public bool HintsShown { get; set; } = false;
@@ -48,6 +48,11 @@ namespace EdgeMixer
         public string PlayerApp { get; set; } = "";
         /// <summary>The gradient behind the player has the colours of the cover (missing in older settings files: on).</summary>
         public bool CoverColors { get; set; } = true;
+        /// <summary>A wave of light runs along the folded handle, with music and without (missing in older settings files: on). The name is
+        /// from the time it needed music: it stays, or the choice people made would be lost.</summary>
+        public bool WaveWithMusic { get; set; } = true;
+        /// <summary>The colour of the wave, one of OverlayWindow.WaveColors (missing in older settings files: white).</summary>
+        public string WaveColor { get; set; } = "white";
         /// <summary>Action name → keys such as "Win+Alt+V"; an empty value switches the action off. Missing actions get
         /// their default (see OverlayWindow.HotkeyActions).</summary>
         public Dictionary<string, string> Hotkeys { get; set; } = new Dictionary<string, string>();
@@ -167,6 +172,7 @@ namespace EdgeMixer
         void Normalize()
         {
             Unknown?.Remove("ButtonNames");
+            Unknown?.Remove("DropInSilence");   // the dot does not fall any more
             Unknown?.Remove("Position");   // there is one place for the panel now
             if (Theme is not (2 or 3 or EdgeMixer.Theme.AsWindows)) Theme = 0;
             if (!Loc.Known(Language)) Language = Loc.FromWindows();
@@ -177,6 +183,7 @@ namespace EdgeMixer
             MicMuted.RemoveAll(string.IsNullOrEmpty);
             SoloHeard ??= new List<string>(AudioApp.DiscordKeys);
             Monitor ??= "";
+            if (Array.TrueForAll(OverlayWindow.WaveColors, c => c.Id != WaveColor)) WaveColor = "white";
             PlayerApp ??= "";
             Hotkeys ??= new Dictionary<string, string>();
             Hidden.RemoveAll(h => h == null || string.IsNullOrEmpty(h.Key) || h.Key == "master" || h.Key == "system");
