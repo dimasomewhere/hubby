@@ -256,6 +256,102 @@ namespace EdgeMixer
             new AudioService.OutputDevice { Id = "m3", Name = "Веб-камера" },
         };
 
+        /// <summary>--snapshot …\\values: the values and the chevrons of the rows in every theme, the high contrast of Windows too (made up, Windows is not touched).</summary>
+        async Task ValueShots(Func<string, int, Task> shot)
+        {
+            var (contrast, scheme) = (Theme.WindowsContrast, Theme.Scheme);
+            Theme.Scheme = () => (Colors.Black, Colors.White, Color.FromRgb(0xD6, 0xB4, 0xFD), Color.FromRgb(0x2B, 0x2B, 0x2B), Color.FromRgb(0xA6, 0xA6, 0xA6));
+            _testBatteries = SampleDevices().Take(5).ToList();
+            var clients = new[] { "INCY", "Happ" }.Select(n => new VpnClient { Id = n.ToLowerInvariant(), Name = n, Adapters = Array.Empty<string>() }).ToList();
+            var plain = _audio.AllApps.First(a => a.PinKey == "chrome.exe");
+            Expand(); await Task.Delay(700);
+            foreach (var (tongue, look, left) in new[] { ("ru", 0, false), ("ar", 0, true), ("ja", 0, false), ("ru", 2, false), ("ru", 3, true), ("ru", Theme.Contrasty, false) })
+            {
+                string at = $"{look}-{tongue}";
+                Theme.WindowsContrast = () => look == Theme.Contrasty;
+                _settings.LeftEdge = left; Placement(); if (look == Theme.Contrasty) FollowWindows(); else SetTheme(look);
+                SetLanguage(tongue); await Task.Delay(300);
+                OpenPanel(Big.Settings); await shot("settings-" + at, 800);
+                PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown"); await shot("buttons-" + at, 700); PopPage();
+                OpenPanel(Big.Devices); await shot("devices-" + at, 1200); OpenPanel(Big.None); await Task.Delay(400);
+                SetHovered(ItemOf(plain)); _menuOpen = true; Wake(); await shot("menu-" + at, 800);
+                ToggleRoutes(); await shot("routes-" + at, 600); ToggleRoutes(); _menuOpen = false; SetHovered(null); await Task.Delay(300);
+                _vpn.Tell(clients, clients[0], DateTime.Now); _vpn.TellServers(SampleServers(40), "0", false); SyncItems(); SetExtra(Extra.Vpn); await shot("vpn-" + at, 900);
+                SetHovered(null); _vpn.TellServers(new List<VpnServer>(), null, false); _vpn.Tell(new List<VpnClient>(), null, DateTime.Now); await Task.Delay(300);
+            }
+            (Theme.WindowsContrast, Theme.Scheme) = (contrast, scheme); _testBatteries = null;
+        }
+
+        /// <summary>--snapshot …\\press: rows and buttons under the pointer and pressed. Nothing is clicked, the real mouse is not touched.</summary>
+        async Task PressShots(Func<string, int, Task> shot)
+        {
+            Ptr.Test = _ => new Point(-1, -1);
+            async Task Both(UIElement el, string name)
+            {
+                PointAt(el, true); await shot(name + "-lit", 350);
+                el.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent });
+                await shot(name + "-pressed", 350);
+                Ptr.Held = null;
+                el.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.LostMouseCaptureEvent });
+                PointAt(el, false);
+            }
+            Expand(); await Task.Delay(700);
+            foreach (var (look, left) in new[] { (0, false), (0, true), (2, false), (3, false) })
+            {
+                string at = $"{look}-{(left ? "left" : "right")}";
+                SetTheme(look); _settings.LeftEdge = left; Placement();
+                OpenPanel(Big.Settings); await Task.Delay(1000);
+                await Both(LogicalRows(_rootPage).First(b => b.IsVisible), "settings-" + at);
+                PushPage(_themePage, "Тема", "Theme", false); await Task.Delay(300); await Both(ChoiceRows(_themePage)[2], "theme-" + at); PopPage(false);
+                PushPage(_keysPage, "Горячие клавиши", "Keyboard shortcuts", false); await Task.Delay(300); await Both(LogicalRows(_keysPage).ElementAt(1), "keys-" + at); PopPage(false);
+                OpenPanel(Big.None); await Task.Delay(600);
+                SetHovered(_items[0]); await Task.Delay(600); ToggleDeviceList(); await Task.Delay(600); await Both(_outputNames[1].row, "outputs-" + at); ToggleDeviceList();
+                var plain = _audio.AllApps.First(a => a.PinKey == "chrome.exe");
+                SetHovered(ItemOf(plain)); _menuOpen = true; Wake(); await Task.Delay(800); await Both(_hcRouteBtn, "menu-" + at);
+                ToggleRoutes(); await Task.Delay(600); await Both(_outputNames[1].row, "routes-" + at); ToggleRoutes(); _menuOpen = false; SetHovered(null); await Task.Delay(400);
+                _testHints = true; _settings.HintsShown = false; StartHints(); await shot("hint-" + at, 1000); await Both(_hintButton, "hint-" + at);
+                _hint = -1; _settings.HintsShown = true; _testHints = false; await Task.Delay(500);
+            }
+            static IEnumerable<ABorder> LogicalRows(DependencyObject d) => LogicalTreeHelper.GetChildren(d).OfType<DependencyObject>().SelectMany(c => (c is ABorder b && Access.Of(b)?.Press != null ? new[] { b } : Array.Empty<ABorder>()).Concat(LogicalRows(c)));
+        }
+
+        /// <summary>--snapshot …\\time1 to time3, can run at the same time: the time in the player and the people in Discord with their sound off.</summary>
+        async Task TimeShots(Func<string, int, Task> shot, int part)
+        {
+            Expand(); await Task.Delay(700);
+            var song = _audio.AllApps.First(a => a.Name == "Spotify");
+            var cover = new WriteableBitmap(new RenderTargetBitmap(64, 64, 96, 96, PixelFormats.Pbgra32));
+            cover.WritePixels(new Int32Rect(0, 0, 64, 64), Enumerable.Repeat(0xFF2E6FD8, 64 * 64).ToArray(), 64 * 4, 0); cover.Freeze();
+            Track Played(double at, double length, bool seek = true, BitmapSource picture = null) => new Track
+            {
+                Source = "a", Title = "Never Gonna Give You Up", Artist = "Rick Astley", Cover = picture, CanSeek = seek,
+                Duration = TimeSpan.FromSeconds(length), Position = TimeSpan.FromSeconds(at), At = DateTime.UtcNow,
+            };
+            var looks = new[] { ("ru", 3, false), ("ar", 3, false), ("ja", 3, false), ("ru", 3, true), ("ar", 3, true), ("ru", 0, false), ("ru", 2, false), ("ja", 2, true), ("ar", 0, true) };
+            foreach (var (tongue, look, left) in looks.Where((_, i) => i % 3 == part))
+            {
+                string at = $"{tongue}-{look}-{(left ? "left" : "right")}";
+                _settings.LeftEdge = left; Placement(); SetTheme(look); SetLanguage(tongue); await Task.Delay(300);
+                ShowPlayer(Played(83, 245, seek: false), song); await Task.Delay(500); SyncItems();
+                SetHovered(ItemOf(song)); await shot("player-without-" + at, 900);
+                ShowPlayer(Played(83, 245), song); await shot("player-time-" + at, 1100);
+                _playerCard.Seek.Show(0.005); await shot("player-pill-" + at, 350);
+                ShowPlayer(Played(5025, 7265, picture: cover), song); await Task.Delay(1100);
+                _playerCard.Seek.Show(_playerCard.Seek.Value); await shot("player-hours-" + at, 350);
+                ShowPlayer(Played(36000, 43200, picture: cover), song); await Task.Delay(900);
+                _playerCard.Seek.Show(1); await shot("player-long-" + at, 350);
+                ShowPlayer(Played(83, 245), null); SetHovered(null); await Task.Delay(500); SyncItems();
+                SetExtra(Extra.Player); await shot("player-alone-" + at, 1100); SetExtra(Extra.None);
+                ShowPlayer(null, null); await Task.Delay(500); SyncItems();
+                _settings.DiscordVoices = true;
+                _testPeople = new List<VoicePerson> { new("a", "Аня", 100, false), new("b", "Борис", 35, true), new("c", "Очень длинное имя человека", 200, false), new("d", "ليلى", 8, false) };
+                SetHovered(_items.First(i => i.App.Name == "Discord")); await shot("discord-" + at, 1100);
+                foreach (var r in _personRows.Where(r => r.Id != "b")) r.Slider.Show(r.Slider.Value);
+                await shot("discord-pill-" + at, 350);
+                _testPeople = null; _settings.DiscordVoices = false; SetHovered(null); await Task.Delay(400);
+            }
+        }
+
         /// <summary>--snapshot …\\mics: the lists of outputs and microphones, closed and open.</summary>
         async Task MicShots(Func<string, int, Task> shot)
         {
@@ -279,6 +375,33 @@ namespace EdgeMixer
                 _audio.TestInputs = all.Take(1).ToList(); ToggleDeviceList(); await shot("mic-one-" + at, 900); ToggleDeviceList();
                 _audio.TestInputs = new List<AudioService.OutputDevice>(); ToggleDeviceList(); await shot("mic-none-" + at, 900); ToggleDeviceList();
                 _audio.TestInputs = all; SetHovered(null); await Task.Delay(400);
+            }
+        }
+
+        /// <summary>--snapshot …\\switches1 … switches3: everything with a switch in the dark, the light and the glass theme, in three languages at both edges.</summary>
+        async Task SwitchShots(Func<string, int, Task> shot, int part)
+        {
+            Ptr.Test = _ => new Point(-1, -1);
+            SetTheme(new[] { 0, 2, 3 }[part]);
+            string look = new[] { "dark", "light", "glass" }[part];
+            Expand(); await Task.Delay(700);
+            var plain = _audio.AllApps.First(a => a.PinKey == "chrome.exe");
+            var clients = new[] { "INCY", "Happ" }.Select(n => new VpnClient { Id = n.ToLowerInvariant(), Name = n, Adapters = Array.Empty<string>() }).ToList();
+            _vpn.Tell(clients, clients[0], DateTime.Now); _vpn.TellServers(SampleServers(6), "0", false);
+            foreach (var (tongue, left) in from t in new[] { "ru", "ar", "ja" } from e in new[] { false, true } select (t, e))
+            {
+                string at = $"{look}-{tongue}-{(left ? "left" : "right")}";
+                _settings.LeftEdge = left; Placement(); SetLanguage(tongue); await Task.Delay(300);
+                OpenPanel(Big.Settings); await shot("settings-" + at, 900);
+                foreach (var (page, nm, ru, en) in new[] { (_buttonsPage, "buttons", "Отображение кнопок", "Buttons shown"), (_playerPage, "player", "Плеер", "Player"), (_placePage, "place", "Расположение", "Position"), (_alertsPage, "alerts", "Уведомления", "Notifications") })
+                {
+                    if (page == _placePage) FillMonitors();
+                    PushPage(page, ru, en, false); await shot($"{nm}-{at}", 500); PopPage(false);
+                }
+                OpenPanel(Big.None); await Task.Delay(500);
+                _settings.Pinned.Add(plain.PinKey); SetHovered(ItemOf(plain)); _menuOpen = true; Wake(); await shot("menu-" + at, 900);
+                _menuOpen = false; _settings.Pinned.Remove(plain.PinKey); SetHovered(null); await Task.Delay(400);
+                SetExtra(Extra.Vpn); OpenServers(true); await shot("vpn-" + at, 900); OpenServers(false); SetHovered(null); await Task.Delay(400);
             }
         }
 
@@ -310,7 +433,8 @@ namespace EdgeMixer
                 PushPage(_playerPage, "Плеер", "Player"); await shot("set-player-" + at, 700); PopPage(); await Task.Delay(400);
                 var clients = new[] { "INCY", "Happ" }.Select(n => new VpnClient { Id = n.ToLowerInvariant(), Name = n, Adapters = Array.Empty<string>() }).ToList();
                 _vpn.Tell(clients, null, DateTime.Now);
-                PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown"); await shot("set-buttons-" + at, 700); PopPage(); OpenPanel(Big.None); await Task.Delay(400);
+                foreach (string many in ManyHidden) _settings.Hidden.Add(new HiddenApp { Key = many, Name = many });
+                ResetHidden(); PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown"); await shot("set-buttons-" + at, 700); _settings.Hidden.Clear(); ResetHidden(); PopPage(); OpenPanel(Big.None); await Task.Delay(400);
                 SetExtra(Extra.Vpn); await shot("vpn-off-" + at, 900);
                 _vpn.Tell(clients, clients[0], DateTime.Now); await shot("vpn-on-" + at, 900);
                 _vpn.TellServers(SampleServers(40), "0", false); SetHovered(null); await Task.Delay(400); SetExtra(Extra.Vpn); await shot("vpn-closed-" + at, 900);
@@ -329,11 +453,82 @@ namespace EdgeMixer
             Address = "", Port = i == 7 ? 0 : 40 + i * 31, Favorite = i == 1 || i % 7 == 0,
         }).ToList();
 
+        static readonly string[] ManyHidden = { "Google Chrome", "Spotify", "Telegram", "Steam", "Discord", "VLC media player", "Zoom", "Firefox", "OBS Studio" };
+
         static UIElementCollection ChoiceRows(FrameworkElement page) =>
             ((StackPanel)((Border)((StackPanel)((ScrollViewer)((Border)page).Child).Content).Children[0]).Child).Children;
 
         [System.Runtime.InteropServices.DllImport("kernel32.dll")]
         static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);
+
+        /// <summary>The slider by itself: a line at rest, how far it is filled, the pill and its number, and how the pill goes.</summary>
+        async Task PlainLine(Action<string, bool> Check)
+        {
+            static bool Near(double a, double b, double by) => Math.Abs(a - b) <= by;
+            const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var line = new MiniSlider(Colors.White) { Width = 200, Height = 26, Inside = true };
+            object Of(string field) => typeof(MiniSlider).GetField(field, hidden).GetValue(line);
+            void Fold(bool open) => typeof(MiniSlider).GetMethod("Morph", hidden).Invoke(line, new object[] { open, false });
+            void Lay() { line.Measure(new Size(200, 26)); line.Arrange(new Rect(0, 0, 200, 26)); line.UpdateLayout(); }
+            var pill = (Border)Of("_knob"); var number = (TextBlock)Of("_pct"); var filled = (Border)Of("_fill"); var idle = (System.Windows.Threading.DispatcherTimer)Of("_idle");
+            Lay();
+            Check("the slider at rest: no pill in sight, as low as the line", pill.Opacity == 0 && pill.Width == 4 && pill.Height == 4 && filled.Height == 4);
+            var widths = new List<double>();
+            foreach (double v in new[] { 0, 0.5, 1 }) { line.SetValue(v); Lay(); widths.Add(filled.ActualWidth); }
+            Check($"the slider: filled to 0, 50 and 100 % of its length ({string.Join(" ", widths)})", Near(widths[0], 0, 0.01) && Near(widths[1], 100, 0.01) && Near(widths[2], 200, 0.01));
+            bool calm = Spring.Reduced; Spring.Reduced = true;
+            line.Show(1); idle.Stop(); Lay();
+            double above = number.TranslatePoint(new Point(), pill).Y + number.BaselineOffset - Ui.CapHeight(number), under = pill.ActualHeight - above - Ui.CapHeight(number), side = (pill.ActualWidth - number.ActualWidth) / 2;
+            Check($"the pill: 38 by 22, Medium 13, the digits in its middle ({above:0.0} {under:0.0}, sides {side:0.0})", pill.Opacity == 1 && pill.ActualWidth == 38 && pill.ActualHeight == 22 && number.Text == "100"
+                && number.FontSize == 13 && number.FontWeight == FontWeights.Medium && Near(above, 6.4, 0.5) && Near(under, 6.4, 0.5) && side > 7);
+            bool covered = true;
+            foreach (double v in new[] { 0, 0.02, 0.5, 0.98, 1 })
+            {
+                line.Show(v); idle.Stop(); Lay();
+                double from = pill.TranslatePoint(new Point(), line).X;
+                covered &= filled.ActualWidth >= from - 0.01 && filled.ActualWidth <= from + pill.ActualWidth + 0.01 && from > -0.01 && from + pill.ActualWidth < 200.01;
+            }
+            Check("the pill lies over the end of the filled part and within the line", covered);
+            Fold(false); Lay();
+            Check("without animations the pill is gone at once", pill.Opacity == 0 && pill.Width == 4 && pill.Height == 4);
+            // a few fixed widths: every number of the same length has the same pill, and there is room at its sides
+            string odd = "";
+            void Wide(string of, double want, params double[] at)
+            {
+                foreach (double v in at)
+                {
+                    line.Show(v); idle.Stop(); Lay();
+                    if (pill.ActualWidth != want || (pill.ActualWidth - number.ActualWidth) / 2 < 6) odd += $" {of} {number.Text}: {pill.ActualWidth:0.0}, sides {(pill.ActualWidth - number.ActualWidth) / 2:0.0};";
+                }
+            }
+            Wide("volume", 24, 0, 0.01, 0.04, 0.09); Wide("volume", 32, 0.1, 0.11, 0.44, 0.99); Wide("volume", 38, 1);
+            line.Max = 2;
+            Wide("person", 24, 0.02); Wide("person", 32, 0.3); Wide("person", 38, 0.5, 0.94, 1);
+            line.Max = 1;
+            Check("the pill has three widths for a volume: 24, 32, 38" + odd, odd == "");
+            odd = "";
+            line.Length = TimeSpan.FromHours(20);
+            double At(int h, int m, int s) => new TimeSpan(h, m, s) / line.Length;
+            Wide("time", 44, 0, At(0, 1, 11), At(0, 4, 44), At(0, 9, 59)); Wide("time", 52, At(0, 10, 0), At(0, 44, 44), At(0, 59, 59));
+            Wide("time", 66, At(1, 0, 0), At(4, 44, 44), At(9, 59, 59)); Wide("time", 74, At(10, 0, 0), At(14, 44, 44), 1);
+            Check("and four for a time: 44, 52, 66, 74" + odd, odd == "" && number.Text == "20:00:00");
+            Check("the time is written as m:ss, mm:ss, h:mm:ss, hh:mm:ss", string.Join(" ", new[] { 0, 5, 83, 600, 3599, 3600, 7265, 36000 }.Select(s => MiniSlider.Time(TimeSpan.FromSeconds(s)))) == "0:00 0:05 1:23 10:00 59:59 1:00:00 2:01:05 10:00:00");
+            line.Length = TimeSpan.Zero; line.Show(0.5); idle.Stop(); Lay();
+            Spring.Reduced = false;
+            line.Show(0.05); idle.Stop();
+            bool jumps = pill.Width < 26, between = false;
+            for (int i = 0; i < 60 && pill.Width > 24; i++) { between |= pill.Width is > 25 and < 31; await Task.Delay(10); }
+            Check($"from one width to the next it glides ({jumps} {between} {pill.Width:0.0})", !jumps && between && pill.Width == 24);
+            Spring.Reduced = true; Fold(false); Lay();
+            Spring.Reduced = false;
+            line.Show(0.5); idle.Stop();
+            for (int i = 0; i < 100 && (pill.Opacity < 1 || pill.Width < 32); i++) await Task.Delay(20);
+            bool grown = pill.Opacity == 1 && pill.Width == 32, early = false;
+            Fold(false);
+            for (int i = 0; i < 200 && (pill.Opacity > 0 || pill.Height > 4); i++) { early |= pill.Width > 20 && pill.Opacity < 0.95; await Task.Delay(10); }
+            Check($"the pill folds first and fades at the end, nothing stays on the line ({grown} {early} {pill.Opacity:0.00} {pill.Height:0.0})", grown && !early && pill.Opacity == 0 && pill.Width == 4 && pill.Height == 4);
+            Spring.Reduced = calm;
+        }
 
         /// <summary>Sliders in view whose pill with the number would come closer than 4 to the letters of a text over or under
         /// it, and how many sliders were looked at.</summary>
@@ -406,8 +601,19 @@ namespace EdgeMixer
             async Task Shot(string name, int wait = 900) { await Task.Delay(wait); Snap(dir, name); }
 
             if (System.IO.Path.GetFileName(dir) == "load") { await Load(dir); return; }
+            if (System.IO.Path.GetFileName(dir) == "load-handle") { await HandleLoad(dir); return; }
+            if (System.IO.Path.GetFileName(dir) == "handle-test") { HandleTest(dir); return; }
+            if (System.IO.Path.GetFileName(dir) == "handle") { await HandleShots(dir, Shot); return; }
+            if (System.IO.Path.GetFileName(dir) is "show-ru" or "show-en") { await ShowStills(dir); return; }
+            if (System.IO.Path.GetFileName(dir).StartsWith("film-")) { await ShowFilm(dir); return; }
             if (System.IO.Path.GetFileName(dir) == "layout") { await Layouts(Shot); return; }
+            if (System.IO.Path.GetFileName(dir) is "time1" or "time2" or "time3") { _audio.LoadSample(SampleApps.Append(("Discord", @"C:\x\Discord.exe", 0.6, false)).ToArray()); await TimeShots(Shot, dir[^1] - '1'); return; }
             if (System.IO.Path.GetFileName(dir) == "mics") { await MicShots(Shot); return; }
+            if (System.IO.Path.GetFileName(dir) == "values") { await ValueShots(Shot); return; }
+            if (System.IO.Path.GetFileName(dir) is "switches1" or "switches2" or "switches3") { await SwitchShots(Shot, dir[^1] - '1'); return; }
+            if (System.IO.Path.GetFileName(dir) == "keys-test") { KeycapTest(dir); return; }
+            if (System.IO.Path.GetFileName(dir) is "keys1" or "keys2" or "keys3") { await KeycapShots(Shot, dir[^1] - '1'); return; }
+            if (System.IO.Path.GetFileName(dir) == "press") { await PressShots(Shot); return; }
             if (System.IO.Path.GetFileName(dir) is "update1" or "update2" or "update3" or "update4") { await UpdateShots(Shot, dir[^1] - '1'); return; }
             await Shot("1-handle", 400);
             {
@@ -803,8 +1009,8 @@ namespace EdgeMixer
                 foreach (var r in _resync) r();
                 OpenSettings(true);
                 await Shot("13-settings" + t, 1200);
-                ResetHiddenPage();
-                PushPage(_hiddenPage, "Скрытые приложения", "Hidden apps");
+                ResetHidden();
+                PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown");
                 await Shot("16-hidden" + t, 1200);
                 PointAt(_hiddenRows[1].Root, true);
                 await Shot("16a-row-lit" + t, 400);
@@ -814,7 +1020,15 @@ namespace EdgeMixer
                 await Shot("16b-row-leaving" + t, 140);
                 _settings.Hidden.Clear();
                 foreach (var r in _hiddenRows) if (!r.Leaving) r.Leave();
-                await Shot("16c-back" + t, 1200);
+                await Shot("16c-none" + t, 1200);
+                foreach (string many in ManyHidden) _settings.Hidden.Add(new HiddenApp { Key = many, Name = many });
+                ResetHidden();
+                await Shot("16d-many" + t, 300);
+                ScrollHidden(2);
+                await Shot("16e-scrolled" + t, 700);
+                ScrollHidden(99);
+                await Shot("16f-end" + t, 700);
+                _settings.Hidden.Clear(); ResetHidden(); PopPage(false);
                 PushPage(_themePage, "Тема", "Theme");
                 await Shot("17-theme" + t, 700);
                 PointAt(ChoiceRows(_themePage)[2], true);
@@ -872,6 +1086,13 @@ namespace EdgeMixer
                 await Shot("64-menu-" + l.code, 1000);
                 ToggleHidden();
                 await Shot("65-hidden-" + l.code, 1000);
+                foreach (string many in ManyHidden) _settings.Hidden.Add(new HiddenApp { Key = many, Name = many });
+                OpenSettings(true); ResetHidden(); PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown", false);
+                await Shot("65a-buttons-" + l.code, 1000);
+                _settings.Hidden.Clear(); ResetHidden();
+                await Shot("65b-buttons-none-" + l.code, 300);
+                OpenPanel(Big.None);
+                await Task.Delay(800);
                 _settings.Hidden.Clear(); _hiddenAt = null; _menuOpen = false;
                 SetHovered(null); SyncItems();
                 await Task.Delay(600);
@@ -999,6 +1220,36 @@ namespace EdgeMixer
             void Scroll(Point p, int delta) { at = p; _root.UpdateLayout(); Hit()?.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta) { RoutedEvent = Mouse.PreviewMouseWheelEvent }); Run(); }
             void PressAndLeave(Point p) { Down(p); var q = new Point(p.X - 80, p.Y); Move(q); Up(q); Run(); }
             void Check(string name, bool ok) => log.Add((ok ? "ok   " : "FAIL ") + name);
+            // the look of an element at rest, under the pointer, pressed, released inside, when it loses the pointer while pressed, and after the pointer left; nothing is clicked
+            static string Shade(Border b) => b.Background is SolidColorBrush s ? s.Color.ToString() : "";
+            void LeftDown(UIElement el) => el.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent });
+            // what the eye sees of an icon, in another element's coordinates
+            static Rect SeenIn(VectorIcon icon, Visual of) => icon.TransformToAncestor(of).TransformBounds(icon.Ink);
+            string[] PressLooks(UIElement el, Border paint)
+            {
+                var looks = new List<string> { Shade(paint) };
+                PointAt(el, true); looks.Add(Shade(paint));
+                LeftDown(el); looks.Add(Shade(paint));
+                Ptr.Held = null; el.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.LostMouseCaptureEvent }); looks.Add(Shade(paint));
+                PointAt(el, false); looks.Add(Shade(paint));
+                return looks.ToArray();
+            }
+            // in the dark theme #242424 and #292929; elsewhere a press looks like the pointer over it, as it always did
+            string PressFaults(UIElement el, Border paint, SolidColorBrush lit, Func<SolidColorBrush> rest = null)
+            {
+                int before = Theme.Current;
+                var faults = new List<string>();
+                foreach (int look in new[] { 0, 2, 3 })
+                {
+                    Theme.Apply(look);
+                    string still = rest == null ? Colors.Transparent.ToString() : rest().Color.ToString(), over = look == 0 && lit != Theme.Veil ? "#FF242424" : lit.Color.ToString();
+                    var want = new[] { still, over, look != 0 ? over : lit == Theme.Veil ? "#14FFFFFF" : "#FF292929", still, still };
+                    var got = PressLooks(el, paint);
+                    if (!got.SequenceEqual(want)) faults.Add($"{look}: {string.Join(" ", got)}");
+                }
+                Theme.Apply(before);
+                return string.Join(", ", faults);
+            }
             bool Hand(Point p)   // the cursor at this place, as WPF finds it: the nearest one set from the element up
             {
                 _root.UpdateLayout();
@@ -1015,9 +1266,11 @@ namespace EdgeMixer
             Point RingAt(RingItem it) => new Point(cx, _colCY.Value - _colH.Value / 2 + it.Offset.Value);
 
             // the letters
-            var faces = new[] { FontWeights.Normal, Ui.Strong }.Select(fw => new Typeface(Ui.Text, FontStyles.Normal, fw, FontStretches.Normal).TryGetGlyphTypeface(out var gf) ? gf : null).ToList();
-            Check("the font comes with the program: Geist in two weights, with Cyrillic and the measures of the layout", faces.All(gf => gf != null && gf.FamilyNames.Values.Contains("Geist") && gf.CharacterToGlyphMap.ContainsKey('Ж') && gf.StyleSimulations == StyleSimulations.None)
+            var faces = new[] { FontWeights.Normal, Ui.Strong, Ui.Medium }.Select(fw => new Typeface(Ui.Text, FontStyles.Normal, fw, FontStretches.Normal).TryGetGlyphTypeface(out var gf) ? gf : null).ToList();
+            Check("the font comes with the program: Geist in three weights, with Cyrillic and the measures of the layout", faces.All(gf => gf != null && gf.FamilyNames.Values.Contains("Geist") && gf.CharacterToGlyphMap.ContainsKey('Ж') && gf.StyleSimulations == StyleSimulations.None)
                   && faces[1].Weight == FontWeights.Bold && Near(Ui.Text.Baseline, 0.952, 0.001) && Near(Ui.Text.LineSpacing, 1.193, 0.001));
+            var files = faces.Select(gf => gf?.FontUri.ToString().Split('/')[^1].ToLowerInvariant()).ToList();
+            Check("every weight has a file of its own: " + string.Join(" ", files), faces[2]?.Weight == FontWeights.Medium && files.SequenceEqual(new[] { "geist-regular.ttf", "geist-bold.ttf", "geist-medium.ttf" }));
             Check("letters keep the distances of the font, on every screen", TextOptions.GetTextFormattingMode(_hcTitle) == TextFormattingMode.Ideal && TextOptions.GetTextHintingMode(this) == TextHintingMode.Fixed);
 
             // the handle
@@ -1170,7 +1423,8 @@ namespace EdgeMixer
             // the card of an app
             PollAt(RingAt(ring)); Run();
             Check("pointing at a ring opens its card", _hovered == ring && Near(_cardW.Value, CardW, 0.1));
-            Check("the knob is a dot until the volume changes", !_hcSlider.ShowsValue);
+            Check("the slider is a plain line until the volume changes", !_hcSlider.ShowsValue);
+            await PlainLine(Check);
             Wheel(RingAt(ring), 120);
             Check("the wheel over the ring shows the number on the knob", _hcSlider.ShowsValue && Near(_hcSlider.Value, app.Volume));
             Ui.Shift = () => true;
@@ -1216,6 +1470,26 @@ namespace EdgeMixer
             Check("the dots unroll the actions below the slider", _menuOpen && _hcMenu.Opacity == 1 && Near(_cardBottom.Value - _cardTop.Value, HoverCardHeight(), 0.2) && Near(HoverCardHeight(), CardH - CardPadV + MenuTop + MenuH + MenuEnd, 0.2));
             PressAndLeave(Hide());
             Check("press, leave, release on hide does nothing", !_settings.IsHidden(app.PinKey) && _menuOpen);
+            {
+                // the chevron of the output row: folded, then unrolled, in both directions of the text
+                string turnTongue = Loc.Lang; var turnSeen = new List<string>(); bool turnRight = true;
+                foreach (string tongue in new[] { "ru", "ar" })
+                {
+                    SetLanguage(tongue);
+                    foreach (bool unrolled in new[] { false, true })
+                    {
+                        if (_routeOpen != unrolled) ToggleRoutes();
+                        Run(); UpdateLayout();
+                        var c = SeenIn(_hcRouteChev, _hcRouteBtn); double turnEnd = _hcRouteBtn.ActualWidth - c.Right;
+                        turnSeen.Add($"{c.Width:0.0}x{c.Height:0.0} {turnEnd:0.0}");
+                        turnRight &= Near(c.Width, unrolled ? 10 : 6, 0.15) && Near(c.Height, unrolled ? 6 : 10, 0.15) && Near(turnEnd, MenuPadX, 0.15);
+                        double tip = _hcRouteChev.TransformToAncestor(_root).Transform(new Point(8, 10)).X - _hcRouteChev.TransformToAncestor(_root).Transform(new Point(8, 6)).X;
+                        turnRight &= unrolled ? Near(tip, 0, 0.1) : Loc.Rtl == tip < 0;
+                    }
+                }
+                if (_routeOpen) ToggleRoutes(); SetLanguage(turnTongue); Run(); UpdateLayout();
+                Check("the chevron of the output row: 6 by 10 aside, 10 by 6 down, its end stays in line with the switches " + string.Join(", ", turnSeen), turnRight);
+            }
             foreach (bool gapsLeft in new[] { false, true })
                 foreach (string gapsIn in new[] { "ru", "ar" })
                 {
@@ -1249,6 +1523,9 @@ namespace EdgeMixer
             Check("the outputs stand in the place of the other rows", !_hcKeep.IsVisible && !_hcHeard.IsVisible && !_hcHide.IsVisible && Near(_hcRouteFold.ActualHeight, RoutesH, 0.6)
                   && Near(In(_hcRouteFold, 0, _hcRouteFold.ActualHeight).Y, In(_hcMenu, 0, _hcMenu.ActualHeight).Y, 0.6));
             Check("nothing above them moves", Near(_cardTop.Value, stoodTop, 0.6) && Near(Route().Y, rowAt, 0.6));
+            Check("so has the output row of a card", _hcRouteValue.Foreground == Theme.Value && _hcRouteChev.Brush == Theme.Text);
+            string routeFaults = PressFaults(_outputNames[1].row, (Border)_outputNames[1].row, Theme.Veil), routeRowFaults = PressFaults(_hcRouteBtn, _hcRoute, Theme.Veil) + PressFaults(_hcHide.Child, _hcHide, Theme.Veil);
+            Check("the outputs of an app and their row show a press " + routeFaults + routeRowFaults, routeFaults == "" && routeRowFaults == "");
             Check("their names begin where the title of the row does", Near(FromLeft(_outputNames[0].name), FromLeft(_hcMenu) + MenuPadX, 0.6));
             Click(Route()); Run(400);
             ToggleRoutes(); UpdateHoverCard(); Frame(1 / 60.0); Frame(1 / 60.0); Frame(1 / 60.0); double halfway = _hcRouteFold.Height; ToggleRoutes(); Run(400);
@@ -1259,10 +1536,13 @@ namespace EdgeMixer
                 Click(Route()); Run(400); UpdateLayout();
                 var lastOut = (FrameworkElement)_hcRoutes.Children[^1];
                 double lacks = (few.Count + 4) * DeviceRowH + RoutesPad + RoutesEnd - RestH;
+                Check($"a list too long for the room under it ends with the column and scrolls, the card above it stays ({_cardTop.Value:0.0} {stoodTop:0.0}, {_routeScroll.ScrollableHeight:0.0})", Near(_cardTop.Value, stoodTop, 0.6) && _cardBottom.Value <= WinH - 9.9 && _routeScroll.ScrollableHeight > 1 && Near(_cardBottom.Value, ColBottom(), 0.6));
+                double? shortH = _testH; _testH = 1000; Placement(); Run(400); UpdateLayout(); lastOut = (FrameworkElement)_hcRoutes.Children[^1];
                 Check($"a long list: the card grows by what does not fit in the place of the other rows ({_cardBottom.Value - _cardTop.Value:0.0} {stoodH:0.0} {lacks:0.0} {_outMore:0.0} {_rowMore:0.0}, {In(lastOut, 0, lastOut.ActualHeight).Y + RoutesEnd - In(_hcMenu, 0, _hcMenu.ActualHeight).Y:0.0})", lacks > 0 && Near(_cardBottom.Value - _cardTop.Value, stoodH + lacks + (few.Count + 3) * _outMore, 0.6) && !_hcKeep.IsVisible
                       && Near(In(lastOut, 0, lastOut.ActualHeight).Y + RoutesEnd, In(_hcMenu, 0, _hcMenu.ActualHeight).Y, 1.1));
                 Click(Center(lastOut)); Run(400);
                 Check("its last device can be picked, the card is as before", !_routeOpen && _audio.TestRoutes.TryGetValue(_cardApp.Key, out var sentTo) && sentTo == "more3" && Near(_cardBottom.Value - _cardTop.Value, stoodH, 0.6));
+                _testH = shortH; Placement(); Run(400);
                 Click(Route()); Run(400);
                 Click(Route()); Run(400);
                 _audio.TestRoutes.Clear(); _routeKey = null; _audio.TestOutputs = few.Take(2).ToList(); Run();
@@ -1284,7 +1564,10 @@ namespace EdgeMixer
             Check("a refused default output says so (card and tray)", !SwitchOutput(outs.First(d => !d.IsDefault).Id).Result && _osdName.Text == refused);
             _audio.TestSwitchFails = false;
             // Windows is slow to change the device: the pointer is free at once
-            SetHovered(_items[0]); Run(); ToggleDeviceList(); Run();
+            SetHovered(_items[0]); Run(); double listTop = _cardTop.Value; ToggleDeviceList(); bool listStays = true; for (int i = 0; i < 60; i++) { Frame(1 / 60.0); listStays &= Near(_cardTop.Value, listTop, 0.2); }
+            Check("the list of outputs opens downwards, at no moment does the card above it move", listStays && _cardBottom.Value > listTop + CardH + 1); Run();
+            string outFaults = PressFaults(_outputNames[0].row, (Border)_outputNames[0].row, Theme.Veil);
+            Check("the outputs under the name of the main volume show a press, elsewhere they keep their colour " + outFaults, outFaults == "");
             var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
             _audio.TestSwitch = id => { System.Threading.Thread.Sleep(400); asked.Enqueue(id); return id != "no"; };
             at = Center((FrameworkElement)_hcDevices.Children[1]); _root.UpdateLayout();
@@ -1362,6 +1645,59 @@ namespace EdgeMixer
             PointAt(shownRow, true); bool lineGone = firstLine.Opacity == 0 && shownRow.CornerRadius.TopLeft == CellRadius && shownRow.CornerRadius.BottomLeft == 0;
             PointAt(shownRow, false);
             Check("a lit row of a group hides the line below it", lineGone && firstLine.Opacity == 1);
+            {
+                string rowFaults = PressFaults(shownRow, shownRow, Theme.CellHover);
+                Check("a settings row is lit under the pointer, darker lit while pressed in the dark theme only " + rowFaults, rowFaults == "");
+                int wasLook = Theme.Current; Theme.Apply(0);
+                PointAt(shownRow, true); Down(Center(shownRow)); string heldRow = Shade(shownRow);
+                at = new Point(-100, -100); shownRow.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.MouseMoveEvent });
+                string dragged = Shade(shownRow); bool linesBack = firstLine.Opacity == 1;
+                Button(Mouse.MouseUpEvent); string outside = Shade(shownRow); PointAt(shownRow, false);
+                Check($"a press dragged off a row lets it go dark and opens nothing ({heldRow} {dragged} {outside})", heldRow == "#FF292929" && dragged == "#00FFFFFF" && linesBack && outside == "#00FFFFFF" && _subPage == null);
+                PointAt(shownRow, true); Down(Center(shownRow)); string pressedRow = Shade(shownRow); Up(at); string releasedRow = Shade(shownRow);
+                PointAt(shownRow, false); string leftRow = Shade(shownRow);
+                Check($"press, release and leave on a settings row ({pressedRow} {releasedRow} {leftRow})", pressedRow == "#FF292929" && releasedRow == "#FF242424" && leftRow == "#00FFFFFF" && _subPage != null);
+                await Task.Delay(NavMs + 150); Run(); PopPage(false); Theme.Apply(wasLook); Run(); UpdateLayout();
+                var listRows = new[] { _themePage, _langPage, _keysPage, _alertsPage, _playerPage }.SelectMany(p => Inside(p).OfType<ABorder>()).Where(b => Access.Of(b)?.Press != null).ToList();
+                string listFaults = string.Join("; ", listRows.Select(b => PressFaults(b, b, Theme.CellHover)).Where(f => f != "").Take(3));
+                Check($"so are the {listRows.Count} rows of the theme, the languages, the keys, the player and the sample " + listFaults, listRows.Count >= 20 && listFaults == "");
+                bool usable = false; var deadSeen = new List<Lighting>(); var deadRow = new ABorder();
+                Ui.Click(deadRow, () => { }, Ui.Lights(deadRow, deadSeen.Add, () => usable));
+                PressLooks(deadRow, deadRow); bool deadStill = deadSeen.All(l => l == Lighting.Rest);
+                usable = true; PressLooks(deadRow, deadRow);
+                Check("a disabled row does not react to the pointer or a press, once it can be used it does", deadStill && deadSeen.Contains(Lighting.Hover) && deadSeen.Contains(Lighting.Pressed));
+                // the values and the chevrons of the rows
+                static VectorIcon ChevronIn(ABorder row) => ((Grid)row.Child).Children.OfType<VectorIcon>().Single();
+                static TextBlock ValueIn(ABorder row) => ((Grid)row.Child).Children.OfType<TextBlock>().Last();
+                var pageRows = ((StackPanel)shownRow.Parent).Children.OfType<ABorder>().ToList();
+                bool strong = pageRows.All(r => ChevronIn(r).Brush == Theme.Text && ChevronIn(r).Opacity == 1 && ValueIn(r).Foreground == Theme.Value);
+                PointAt(shownRow, true); strong &= ChevronIn(shownRow).Brush == Theme.Text; PointAt(shownRow, false);
+                Check("the rows of the settings have the color of values and chevrons as strong as their titles", pageRows.Count >= 4 && strong);
+                // frames: corners and the space between them
+                static bool Round(CornerRadius c, double top, double end) => c.TopLeft == top && c.TopRight == top && c.BottomLeft == end && c.BottomRight == end;
+                var cornerRows = new[] { _themePage, _keysPage, _placePage, _playerPage }.SelectMany(p => Inside(p).OfType<StackPanel>()).Select(p => p.Children.OfType<ABorder>().ToList()).Where(l => l.Count > 1).ToList();
+                bool corners = cornerRows.Count >= 4 && cornerRows.All(l => Round(l[0].CornerRadius, 14, 0) && Round(l[^1].CornerRadius, 0, 14) && l.All(b => Access.Of(b).Radius == 14));
+                var frameList = new[] { _rootPage }.Concat(_subPages).SelectMany(p => Inside(p).OfType<Border>()).Where(b => b.Background == Theme.Cell).ToList();
+                Check($"the {frameList.Count} frames of the settings have corners of 14, their first and last rows and the focus too", corners && frameList.Count >= 12 && frameList.All(b => Round(b.CornerRadius, 14, 14)));
+                var gapFaults = new List<string>(); int directGaps = 0, afterWords = 0;
+                foreach (var pageOf in new[] { _rootPage, _placePage, _playerPage })
+                {
+                    if (pageOf != _rootPage) PushPage(pageOf, "Плеер", "Player", false);
+                    Run(); UpdateLayout();
+                    var parts = Inside(pageOf).OfType<FrameworkElement>().Where(e => e.IsVisible && (e is Border { Background: var fill } && fill == Theme.Cell || e is TextBlock { FontSize: Ui.FsFootnote } note && note.Margin.Top == FooterTop))
+                        .Select(e => (e, top: e.TranslatePoint(new Point(), _root).Y)).OrderBy(x => x.top).ToList();
+                    foreach (var (upper, lower) in parts.Zip(parts.Skip(1)))
+                    {
+                        if (lower.e is not Border) continue;
+                        double space = lower.top - upper.top - upper.e.ActualHeight; bool direct = upper.e is Border;
+                        if (direct) directGaps++; else afterWords++;
+                        if (!Near(space, direct ? 8 : FooterBottom + 16, 0.1)) gapFaults.Add($"{space:0.0}");
+                    }
+                    if (pageOf != _rootPage) PopPage(false);
+                }
+                Check($"frames that follow one another are 8 apart ({directGaps}), a caption is {FooterBottom + 16} from the next one ({afterWords}) " + string.Join(", ", gapFaults), gapFaults.Count == 0 && directGaps >= 5 && afterWords >= 2);
+                Check($"the settings are 697 high without an update ({SettingsH})", SettingsH == 697);
+            }
             Click(Row("Плеер", "Player")); await Task.Delay(NavMs + 150); Run();
             Check("the player has a page: hidden or not, itself or one of two browsers, a switch, three explanations", _subPage == _playerPage && Parts<Toggle>(_playerPage).Count() == 2 && Parts<ABorder>(_browserHost).Count() == 3
                 && ((ScrollViewer)((Border)_playerPage).Child).ScrollableHeight < 0.5);
@@ -1385,17 +1721,14 @@ namespace EdgeMixer
             Check("all languages fit without scrolling", ((ScrollViewer)((Border)_langPage).Child).ScrollableHeight < 0.5);
             PopPage(false); Run(); UpdateLayout();
             Click(Row("Отображение кнопок", "Buttons shown")); await Task.Delay(NavMs + 150); Run();   // the page slides in real time
-            Check("the buttons have a page of their own, the hidden apps are on it", _subPage == _buttonsPage && _title.Text == Loc.S("Отображение кнопок", "Buttons shown") && Parts<ABorder>(_buttonsPage).Count() == 1);
+            Check("the buttons have a page of their own, the hidden apps are on it", _subPage == _buttonsPage && _title.Text == Loc.S("Отображение кнопок", "Buttons shown") && !Parts<ABorder>(_buttonsPage).Any() && _hiddenCaption.Text == Loc.S("Скрытые приложения", "Hidden apps") && _hiddenRows.Select(r => r.App.Key).SequenceEqual(_settings.Hidden.Select(h => h.Key)) && _hiddenRows.All(r => r.Appear.Value == 1));
             var switches = Parts<Toggle>(_root).Where(t => t.IsVisible && !_hcMenu.IsAncestorOf(t)).ToList();
             var view = new Rect(_buttonsPage.TranslatePoint(new Point(), _root), _buttonsPage.RenderSize);
             var seen = switches.Where(t => view.Contains(Center(t))).ToList();   // the list scrolls: the lower ones are out of sight
             Check("settings: a hand over the switches, not over their rows", switches.Count == 5 && seen.Count == 5 && seen.All(t => Hand(Center(t)) && !Hand(new Point(Center(t).X - 60, Center(t).Y))));
-            ResetHiddenPage();
+            double settingsWas = PanelH;
             foreach (string k in new[] { "b", "c" }) _settings.Hidden.Add(new HiddenApp { Key = k, Name = k });
-            foreach (var sync in _resync) sync();
-            Click(Row("Скрытые приложения", "Hidden apps"));
-            Check("the hidden apps open from there, one page deeper", _opened.Count == 2 && _subPage == _hiddenPage && _title.Text == Loc.S("Скрытые приложения", "Hidden apps") && !_buttonsPage.IsHitTestVisible);
-            await Task.Delay(NavMs + 150); Run();
+            ResetHidden(); Run(); UpdateLayout();
             bool Lines(params double[] want) => _hiddenRows.Select(r => Math.Round(r.LineOpacity, 2)).SequenceEqual(want);
             bool plain = Lines(0, 1, 1);
             PointAt(_hiddenRows[1].Root, true); Run();
@@ -1404,11 +1737,49 @@ namespace EdgeMixer
             Check("hidden apps: no separators beside the row under the pointer", plain && lit && Lines(0, 0, 1));
             PointAt(_hiddenRows[0].Root, false); Run();
             Check("they are back when it leaves", Lines(0, 1, 1));
+            string hiddenFaults = PressFaults(_hiddenRows[0].Root, _hiddenRows[0].Highlight, Theme.CellHover, () => Theme.CellHover); Run();
+            Check("a hidden app is lit the same way, pressed too " + hiddenFaults, hiddenFaults == "" && Lines(0, 1, 1));
             double second = Center(_hiddenRows[1].Root).Y;
             Click(Center(_hiddenRows[1].Root));
-            Check("the rows close up behind a restored app", _settings.Hidden.Select(h => h.Key).SequenceEqual(new[] { app.PinKey, "c" }) && Near(Center(_hiddenRows[1].Root).Y, second, 0.6) && _subPage == _hiddenPage);
+            Check("the rows close up behind a restored app", _settings.Hidden.Select(h => h.Key).SequenceEqual(new[] { app.PinKey, "c" }) && Near(Center(_hiddenRows[1].Root).Y, second, 0.6) && _subPage == _buttonsPage);
             Click(Center(_hiddenRows[1].Root)); Click(Center(_hiddenRows[0].Root));
-            Check("restoring the last hidden app goes back to the buttons", _settings.Hidden.Count == 0 && _subPage == _buttonsPage && _title.Text == Loc.S("Отображение кнопок", "Buttons shown") && _buttonsPage.IsHitTestVisible);
+            UpdateLayout();
+            Check("without hidden apps the block stays and says so", _settings.Hidden.Count == 0 && _hiddenRows.Count == 0 && _subPage == _buttonsPage && _hiddenNone.IsVisible && _hiddenNone.Opacity == 1 && !_hiddenNote.IsVisible && Near(_hiddenCell.ActualHeight, CellRowH));
+            var hiddenBad = new List<string>();
+            void HideMany(int count)
+            {
+                _settings.Hidden.Clear();
+                for (int k = 0; k < count; k++) _settings.Hidden.Add(new HiddenApp { Key = "h" + k, Name = "h" + k });
+                ResetHidden(); Run(); UpdateLayout();
+            }
+            // where a row stands in the list, from the top of what is seen
+            double RowTop(int k) => _hiddenRows[k].Root.TranslatePoint(new Point(), _hiddenCell).Y;
+            for (int many = 1; many <= 14; many++)
+            {
+                HideMany(many);
+                double frameH = _hiddenCell.ActualHeight, needsH = many * HiddenRowH - 1;
+                bool allSeen = Near(frameH, needsH, 0.6), halfSeen = Near((frameH - CellRowH / 2) % HiddenRowH, 0, 0.6);
+                if (!(needsH <= HiddenRoom() ? allSeen : halfSeen) || PanelH != settingsWas || ((ScrollViewer)((Border)_buttonsPage).Child).ScrollableHeight > 0.5) hiddenBad.Add($"{many}: {frameH:0.0}");
+            }
+            Check($"the hidden apps: all of them or half of the next one, the window stays {settingsWas:0} high " + string.Join(", ", hiddenBad), hiddenBad.Count == 0);
+            int wholeRows = HiddenWhole;
+            Check($"{wholeRows} hidden apps and half of the next one in the window of {SettingsH}, no scrollbar", SettingsH == 697 && Near(_hiddenCell.ActualHeight, wholeRows * HiddenRowH + CellRowH / 2, 0.6) && _hiddenView.VerticalScrollBarVisibility == ScrollBarVisibility.Hidden
+                && !Parts<System.Windows.Controls.Primitives.ScrollBar>(_buttonsPage).Any(b => b.IsVisible) && HiddenRoom() >= _hiddenCell.ActualHeight - 0.1 && wholeRows >= 3);
+            Point overList = Center(_hiddenCell);
+            Scroll(overList, -120); Run(); UpdateLayout();
+            Check("a notch of the wheel is one row, half of one is seen again", _hiddenTop == 1 && Near(RowTop(1), -1, 1.1) && Near(_hiddenCell.ActualHeight - RowTop(1 + wholeRows), CellRowH / 2 + 1, 1.1));
+            for (int k = 0; k < 4; k++) Scroll(overList, -30); Run(); UpdateLayout();
+            Check("so are four quarters of it from a touchpad", _hiddenTop == 2);
+            for (int k = 0; k < 20; k++) Scroll(overList, -120); Run(); UpdateLayout();
+            Check("at the end the last row is whole", Near(RowTop(13) + HiddenRowH, _hiddenCell.ActualHeight, 0.6) && Near(_hiddenView.VerticalOffset, _hiddenView.ScrollableHeight, 0.6));
+            Click(Center(_hiddenRows[12].Root)); UpdateLayout();
+            Check("restoring one there keeps the end in sight", _hiddenRows.Count == 13 && !_settings.IsHidden("h12") && Near(RowTop(12) + HiddenRowH, _hiddenCell.ActualHeight, 0.6));
+            _hiddenRows[0].Root.BringIntoView(); Run(); UpdateLayout(); bool firstSeen = Near(RowTop(0), -1, 1.1);
+            _hiddenRows[wholeRows].Root.BringIntoView(); Run(); UpdateLayout();
+            Check("the keyboard brings a row whole into sight", firstSeen && RowTop(wholeRows) + HiddenRowH <= _hiddenCell.ActualHeight + 0.6);
+            _hiddenRows[1].Leave(); Frame(0.05); double slidOut = ((TranslateTransform)((Grid)_hiddenRows[1].Root.Children[2]).RenderTransform).X;
+            Check($"a restored app slides out, no icon has a motion of its own ({slidOut:0})", slidOut > 48 && _hiddenRows.All(r => ((Grid)r.Root.Children[2]).Children[0].RenderTransform == Transform.Identity));
+            Run(); HideMany(0);
             Click(Center(_navBack));
             Check("and one more step to the settings", _subPage == null && _title.Text == Loc.S("Настройки", "Settings") && _rootPage.IsHitTestVisible);
             Click(Foot(0));
@@ -1454,7 +1825,7 @@ namespace EdgeMixer
             Check("the panel grows with its devices", _devicesPanel.Count == 9 && grown > tall0 + 50 && grown >= Math.Min(_devicesPanel.Needed, MaxPanelH) - 0.2);
             {
                 var cells = SampleDevices().Take(8).ToList(); var cellLow = cells.First(d => d.Low); var cellFine = cells.First(d => !d.Low);
-                Check("devices: the percent of a low battery is red, the others are grey", _devicesPanel.PercentOf(cellLow.Name).Foreground == Theme.Warning && _devicesPanel.PercentOf(cellFine.Name).Foreground == Theme.Text2);
+                Check("devices: the percent of a low battery is red, the others are grey", _devicesPanel.PercentOf(cellLow.Name).Foreground == Theme.Warning && _devicesPanel.PercentOf(cellFine.Name).Foreground == Theme.Value);
                 UpdateLayout();
                 {
                     var frames = new List<string>(); int lookWas = Theme.Current;
@@ -1463,14 +1834,24 @@ namespace EdgeMixer
                         SetTheme(look);
                         Color ground = Theme.Current == 3 ? Color.FromRgb(0x14, 0x16, 0x18) : Theme.Bg.Color, f = Theme.DeviceCell.Color;
                         double by = Theme.Contrast(Ui.Mix(ground, Color.FromRgb(f.R, f.G, f.B), f.A / 255.0), ground);
-                        if (by < (look == 2 ? 1.1 : 1.2)) frames.Add($"{look}: {by:0.00}");
+                        if (by < (look == 0 ? 1.07 : look == 2 ? 1.1 : 1.2))   // the dark one is #1A1A1A by the owner's choice
+                            frames.Add($"{look}: {by:0.00}");
                     }
                     SetTheme(lookWas); Run();
                     Check("devices: the frames are seen in every theme, glass over a dark window too " + string.Join(", ", frames), frames.Count == 0);
                 }
                 Check("devices: no empty room under the cells", Near(grown, Math.Min(_devicesPanel.Needed, MaxPanelH), 0.2));
+                {
+                    var full = SampleDevices()[0]; full.Percent = 100;
+                    var fullRing = new DevicesStrip.Circle(full, new Point(), 0);
+                    var ringNum = (TextBlock)fullRing.GetType().GetField("_num", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(fullRing);
+                    ringNum.Measure(new Size(200, 200)); double clear = Dim.Ring / 2 - Dim.RingStroke - ringNum.DesiredSize.Width / 2;
+                    Check($"devices: \"100%\" in a ring is Bold 12 and keeps about 4 to the ring ({clear:0.0})", ringNum.Text == "100%" && ringNum.FontSize == 12 && ringNum.FontWeight == FontWeights.Bold && clear is > 3.5 and < 6);
+                    var fullCell = Ui.Styled("100%", Ui.Style.Body, Theme.Text2); fullCell.Measure(new Size(200, 200));
+                    Check($"devices: \"100%\" fits its place in a cell ({fullCell.DesiredSize.Width:0.0})", fullCell.DesiredSize.Width <= _devicesPanel.PercentOf(cells[0].Name).Width);
+                }
                 Check("devices: the percent in the size of the layout", _devicesPanel.PercentOf(cells[0].Name).FontSize == Ui.FsBody);
-                Check("devices: cells of 56 with 8 between them", _devicesPanel.RowOf(cells[0].Name).ActualHeight == 56 && Near(In(_devicesPanel.RowOf(cells[1].Name), 0, 0).Y - In(_devicesPanel.RowOf(cells[0].Name), 0, 0).Y, 64, 0.1));
+                Check("devices: cells of 56 with 8 between them and corners of 14", ((Border)_devicesPanel.RowOf(cells[0].Name)).CornerRadius.TopLeft == 14 && Access.Of(_devicesPanel.RowOf(cells[0].Name)).Radius == 14 && _devicesPanel.RowOf(cells[0].Name).ActualHeight == 56 && Near(In(_devicesPanel.RowOf(cells[1].Name), 0, 0).Y - In(_devicesPanel.RowOf(cells[0].Name), 0, 0).Y, 64, 0.1));
             }
             var longName = _devicesPanel.NameOf(LongNamed.Name);
             Check("a long name stands still", longName.Runs && longName.Offset == 0 && !_devicesPanel.NameOf("Этот компьютер").Runs);
@@ -1522,14 +1903,24 @@ namespace EdgeMixer
             _vpn.Tell(vpns, null, DateTime.Now);
             List<string> offHeight = new List<string>(), tooLong = new List<string>();
             double pageMost = 0;
+            var chevSeen = new List<string>(); int chevRows = 0; bool chevRight = true;
             foreach (var l in Loc.Languages)
             {
                 SetLanguage(l.code); Run(); UpdateLayout();
                 foreach (string state in new[] { Loc.S("Подключено", "Connected") + ", INCY", Loc.S("Отключено", "Disconnected"), Loc.S("Подключается…", "Connecting…"), Loc.S("Отключается…", "Disconnecting…") })
-                    if (Ui.Wanted(Ui.Styled(state, Ui.Style.Footnote, Theme.Text2)).Width > CardW - CardPadL - CardPadR - 32 - Gap) tight.Add(Loc.Lang + " «" + state + "»");
+                    if (Ui.Wanted(Ui.Styled(state, Ui.Style.Footnote, Theme.Text2)).Width > CardW - CardPadL - CardPadR - _vpnSwitch.Width - Gap) tight.Add(Loc.Lang + " «" + state + "»");
                 same &= form == (_cardTop.Value, _cardBottom.Value, _cardW.Value);
                 Fits((FrameworkElement)_rootScroll.Content, SettingsTotalW - PanelPadL - G);
                 double allRowsH = ((FrameworkElement)_rootScroll.Content).DesiredSize.Height;
+                foreach (var r in Inside(_rootPage).OfType<ABorder>().Where(b => b.Child is Grid g && g.Children.OfType<VectorIcon>().Any()))
+                {
+                    var rowChev = ((Grid)r.Child).Children.OfType<VectorIcon>().Single();
+                    var c = SeenIn(rowChev, r);   // the row itself is mirrored in Arabic: its far edge is the right one in both
+                    double pointsTo = rowChev.TransformToAncestor(_root).Transform(new Point(8, 10)).X - rowChev.TransformToAncestor(_root).Transform(new Point(8, 6)).X;
+                    chevRows++;
+                    chevSeen.Add($"{c.Width:0.0}x{c.Height:0.0} {r.ActualWidth - c.Right:0.0}");
+                    chevRight &= Near(c.Width, 6, 0.15) && Near(c.Height, 10, 0.15) && Near(r.ActualWidth - c.Right, CellPadX, 0.15) && Loc.Rtl == pointsTo < 0;
+                }
                 if (!Near(allRowsH, SettingsBodyH, 0.6)) offHeight.Add($"{Loc.Lang} {allRowsH:0.0}");
                 Fits((FrameworkElement)((ScrollViewer)((Border)_buttonsPage).Child).Content, SettingsTotalW - PanelPadL - G);
                 Fits((FrameworkElement)((ScrollViewer)((Border)_alertsPage).Child).Content, SettingsTotalW - PanelPadL - G);
@@ -1549,6 +1940,7 @@ namespace EdgeMixer
             _vpn.Tell(new List<VpnClient>(), null, DateTime.Now);
             Check("the panel keeps its shape in every language", same);
             Check($"the words in the menu keep clear of their switches ({snug:0.0})", snug >= 8);
+            Check($"the {chevRows} chevrons of the rows in all languages are 6 wide and 10 high, 16 from the edge of the frame, and point the other way in Arabic " + string.Join(", ", chevSeen.Distinct()), chevRight && chevRows == 7 * Loc.Languages.Length);
             Check("every text fits in every language " + string.Join(", ", tight), tight.Count == 0);
             Check($"the settings are as high as their list in every language ({SettingsBodyH}) " + string.Join(", ", offHeight), offHeight.Count == 0);
             Check($"the pages of the player and the place need no scrolling in any language ({pageMost:0.#} in {SettingsBodyH}) " + string.Join(", ", tooLong), tooLong.Count == 0);
@@ -1596,6 +1988,7 @@ namespace EdgeMixer
                   && !ParseKeys("V", out _, out _) && !ParseKeys("", out _, out _) && Pretty("Win+Alt+Up") == "Win + Alt + ↑" && Pretty("Ctrl+D5") == "Ctrl + 5");
             Check("Shift alone does not take a key needed for typing, but may go with F1…F24", !ParseKeys("Shift+A", out _, out _) && !ParseKeys("Shift+D1", out _, out _) && !ParseKeys("Shift+Space", out _, out _)
                   && ParseKeys("Shift+F5", out _, out _) && ParseKeys("Ctrl+Shift+A", out _, out _));
+            KeyNameChecks(Check);
             var savedKeys = new Dictionary<string, string>(_settings.Hotkeys);
             _settings.Hotkeys.Clear();
             Check("every action has its default keys", Enumerable.Range(0, HotkeyActions.Length).All(i => KeysOf(i) == HotkeyActions[i].keys) && PanelHotkey == "Win + Alt + V");
@@ -1630,6 +2023,7 @@ namespace EdgeMixer
             Point Part(Point p) => _playerCard.TranslatePoint(p, _root);
             Click(Part(PlayerCard.AtPlay)); Click(Part(PlayerCard.AtInfo));
             Check("with nothing playing the buttons are off", sent.Count == 0 && opened == 0);
+            _testApart = true;
             ShowPlayer(Song("T"), music); Run(); UpdateLayout();
             Check("player: the volume sign stands left of its slider too", _playerCard.VolIcon.IsVisible && In(_playerCard.VolIcon, _playerCard.VolIcon.SignW, 0).X + 6 <= In(_playerCard.Slider, 0, 0).X && Near(Center(_playerCard.VolIcon).Y, Center(_playerCard.Slider).Y, 0.6));
             _playerCard.Slider.Show(music.Volume); float loudness = music.Volume; music.Mute = true; Run(); bool playerZero = _playerCard.Slider.Value == 0 && music.Volume == loudness && !_playerCard.Slider.ShowsValue; music.Mute = false; Run();
@@ -1689,9 +2083,61 @@ namespace EdgeMixer
                     (3, 4.5, new uint[] { 0x80b0aa, 0x477f82, 0x22474c, 0x12353a, 0x0c2428, 0x1e545a, 0x277077 }),
                 };
                 var round = new GradientRecipe("""{"c":["#7e30a2","#f6b6f5","#b82a36","#19051c"],"b":[[0.95,0.08,0.49,0.46],[0.15,0.5,0.49,0.49],[0.52,0.95,0.51,0.29]],"s":[1.59,4.51,3.92],"f":[[[0,1.3,2.79,0.58],[0.08,0.03,0.01,0.02],[5.45,2.63,3.76,4.43]],[[0,6.02,1.66,0.61],[0.07,0.07,0.05,0.01],[6.18,0.88,0.04,0.61]],[[0,5.5,2.62,0.85],[0.09,0.08,0.04,0.01],[5.5,0.5,0.22,3.93]]],"loop":12,"size":100,"soft":50,"drift":45,"grain":8,"form":90}""");   // one with round spots only
+                // the recipes as the generator gave them, before the star was moved: they show that the formulas are the same
+                var asGiven = new[]
+                {
+                    """{"c":["#3056a1","#f6b6f5","#b82a36","#19051c"],"b":[[0.95,0.08,0.49,0.46],[0.15,0.5,0.49,0.49],[0.52,0.95,0.51,0.29]],"s":[1.59,4.51,3.92],"f":[[[1,5.39,2.7,0.74],[0.3,0.28,0.07,0.1],[6.2,3.36,3.44,0.51]],[[5,0.91,3,0.32],[0.13,0.04,0.04,0.01],[3.23,1.34,1.15,4.7]],[[5,3.94,6,0.48],[0.05,0.03,0.05,0.02],[3.29,4.41,5.81,1.52]]],"loop":12,"size":100,"soft":50,"drift":45,"grain":8,"form":90}""",
+                    """{"c":["#c05a30","#f7a468","#8a62a0","#a8481f"],"b":[[0.12,0.1,0.5,0.42],[0.78,0.66,0.42,0.36],[0.85,0.12,0.3,0.25]],"s":[1.16,6.09,0.36],"f":[[[1,3.42,1.47,0.65],[0.36,0.17,0.15,0.11],[0.78,4.74,4.81,4.84]],[[1,1.99,1.66,0.77],[0.14,0.28,0.03,0.04],[0.37,5.65,0.71,2.98]],[[4,5.31,2.57,0.74],[0.12,0.09,0,0.02],[2.77,5.62,1.69,2.03]]],"loop":12,"size":100,"soft":50,"drift":45,"grain":8,"form":90}""",
+                    """{"c":["#2a767f","#b0eadf","#266e74","#0a2024"],"b":[[0.04,0.02,0.52,0.4],[0.95,0.4,0.3,0.4],[0.58,0.64,0.36,0.34]],"s":[4.27,1.51,4.66],"f":[[[1,5.74,1.51,0.81],[0.19,0.22,0.02,0.07],[4.65,5.82,0.14,0.22]],[[5,4.11,5,0.49],[0.13,0.05,0.07,0.03],[5.17,0.83,4.34,3.35]],[[5,2.78,7,0.32],[0.09,0.07,0.03,0],[4.63,5.25,4.85,5.49]]],"loop":12,"size":100,"soft":31,"drift":69,"grain":8,"form":100}""",
+                };
                 double farthest = shader.Max(row => spots.Select((s, i) => Gap(Color.FromRgb((byte)(row.Colors[i] >> 16), (byte)(row.Colors[i] >> 8), (byte)row.Colors[i]),
-                    GradientRecipe.Rgb((row.Recipe == 0 ? recipe : row.Recipe == 1 ? round : new GradientRecipe(GradientRecipe.Moves[row.Recipe - 1])).At((s.X + 0.5) / 217, (s.Y + 0.5) / 146, 217, 146, row.T)))).Max());
+                    GradientRecipe.Rgb((row.Recipe == 1 ? round : new GradientRecipe(asGiven[Math.Max(0, row.Recipe - 1)])).At((s.X + 0.5) / 217, (s.Y + 0.5) / 146, 217, 146, row.T)))).Max());
                 Check($"gradient: the same colours as the generator draws (at most {farthest:0} of 255 apart)", farthest <= 2);
+                {
+                    // rays of the dark star that are seen on the card: dips in the light on a circle around its middle
+                    int RaysSeen(double sec)
+                    {
+                        art.Time = sec;
+                        double wide = art.Width, tall = _playerCard.FullH; var (starX, starY) = art.Recipe.Star(sec / art.Recipe.Loop * 2 * Math.PI);
+                        int most = 0;
+                        for (double far = 28; far < 110; far += 6)
+                        {
+                            const int Steps = 126;
+                            var ring = new double[Steps];
+                            for (int i = 0; i < Steps; i++)
+                            {
+                                double turn = i * 2 * Math.PI / Steps, x = starX + far * Math.Cos(turn) / wide, y = starY + far * Math.Sin(turn) / tall;
+                                if (x < 0 || x >= 1 || y < 0 || y >= 1) { ring[i] = double.NaN; continue; }
+                                var (c, a) = art.At(x, y); var seen = Ui.Mix(Theme.Bg.Color, c, a);
+                                ring[i] = 0.2126 * seen.R + 0.7152 * seen.G + 0.0722 * seen.B;
+                            }
+                            int from = Array.FindIndex(ring, double.IsNaN), dips = 0; double high = double.NaN, low = double.NaN;
+                            if (from < 0) from = Array.IndexOf(ring, ring.Max());
+                            for (int i = 0; i <= Steps; i++)
+                            {
+                                double z = ring[(from + i) % Steps];
+                                if (double.IsNaN(z)) high = low = double.NaN;
+                                else if (double.IsNaN(high)) high = z;
+                                else if (double.IsNaN(low)) { if (z > high) high = z; else if (high - z > 12) low = z; }
+                                else if (z < low) low = z;
+                                else if (z - low > 12) { dips++; high = z; low = double.NaN; }
+                            }
+                            most = Math.Max(most, dips);
+                        }
+                        return most;
+                    }
+                    SetTheme(0); Run(100);
+                    var starHeld = art.Recipe; double starTime = art.Time; int starAll = 0, starTwo = 0, starLeast = 99;
+                    foreach (var each in GradientRecipe.All)
+                        for (int laid = 0; laid < 4; laid++)
+                        {
+                            art.Step(0, false, true); art.Step(0.001, true, true);   // a new edge towards the column
+                            art.Recipe = each;
+                            for (double sec = 0; sec < each.Loop; sec += 0.5) { int n = RaysSeen(sec); starAll++; if (n >= 2) starTwo++; starLeast = Math.Min(starLeast, n); }
+                        }
+                    (art.Recipe, art.Time) = (starHeld, starTime);
+                    Check($"gradient: the star is seen in every way to move, all through the loop (at least {starLeast} rays, two or more in {100.0 * starTwo / starAll:0} % of the moments)", starLeast >= 1 && starTwo >= 0.95 * starAll);
+                }
                 foreach (int look in new[] { 0, 2, 3 })
                 {
                     SetTheme(look); Run(100);
@@ -1770,7 +2216,7 @@ namespace EdgeMixer
                         var redSkin = Enumerable.Repeat(Color.FromRgb(29, 23, 23), 7).Concat(Enumerable.Repeat(Color.FromRgb(112, 38, 26), 8)).Concat(new[] { Color.FromRgb(188, 130, 100), Color.FromRgb(133, 91, 76) }).ToArray();
                         var reds = System.Text.RegularExpressions.Regex.Matches(GradientRecipe.TextFor(Banded(redSkin)), "#[0-9a-f]{6}").Take(3).Select(m => (Color)ColorConverter.ConvertFromString(m.Value)).ToList();
                         Check("cover colours: a red cover with a face gives red, not beige (" + string.Join(" ", reds) + ")", reds.All(c => c.R > 1.8 * c.G && c.R > 1.8 * c.B));
-                        double coverWorst = 99; var coverHeld = art.Recipe;
+                        double coverWorst = 99, veilWorst = 99; var coverHeld = art.Recipe;
                         foreach (int coverLook in new[] { 0, 2, 3 })
                         {
                             SetTheme(coverLook);
@@ -1782,11 +2228,13 @@ namespace EdgeMixer
                                     var (c, a) = art.At(x, y); var under = Ui.Mix(Theme.Bg.Color, c, a);
                                     Color On(Color ink) => Ui.Mix(under, Color.FromRgb(ink.R, ink.G, ink.B), ink.A / 255.0);
                                     coverWorst = Math.Min(coverWorst, Math.Min(Theme.Contrast(On(Theme.Text.Color), under), Theme.Contrast(On(Theme.ArtText2.Color), under)));
+                                    var veiled = On(Theme.Veil.Color); veilWorst = Math.Min(veilWorst, Theme.Contrast(Theme.Text.Color, veiled));
                                 } }
                             }
                         }
                         art.Recipe = coverHeld; SetTheme(0); Run(5);
                         Check($"cover colours: the words can be read on any cover ({coverWorst:0.0})", coverWorst >= 4.5);
+                        Check($"cover colours: the title can be read on any cover under the pointer too ({veilWorst:0.00})", veilWorst >= 4.5);
                         var coverSong = _playerCard.App; var coverTrack = _playerCard.Track;
                         Track With(BitmapSource p, string name) => new Track { Source = "a", Title = name, Artist = "x", Playing = true, Cover = p };
                         ShowPlayer(With(coverA, "one"), coverSong); Run(400); var wornA = art.Recipe; bool wearsA = !GradientRecipe.All.Contains(wornA) && !art.Flows;
@@ -1864,6 +2312,83 @@ namespace EdgeMixer
             bool staysTall = Near(_playerCard.FullH, PlayerCard.CardH + 8, 0.01);
             ShowPlayer(Song("Bare"), music); Run();
             Check("the card waits for a late cover, without one it gets lower again", waits && staysTall && Near(_playerCard.FullH, PlayerCard.CardH, 0.01) && Near(_cardBottom.Value - _cardTop.Value, plainH, 0.2));
+            // the time of the track
+            Track Timed(string title, double at, double length, bool plays = false, bool seek = true)
+            {
+                var s = Song(title);
+                (s.Playing, s.CanSeek, s.Duration, s.Position, s.At) = (plays, seek, TimeSpan.FromSeconds(length), TimeSpan.FromSeconds(at), DateTime.UtcNow);
+                return s;
+            }
+            var sought = new List<(string Title, double To)>();
+            Action<Track, TimeSpan> hears = (s, to) => { sought.Add((s.Title, to.TotalSeconds)); _mainTrack = _mainTrack?.Title == s.Title ? _mainTrack.Moved(to) : _mainTrack; };
+            _playerCard.SeekTo += hears;
+            double SeekLine() => Center(_playerCard.Seek).Y - _hcTop;
+            double InkTop(TextBlock d) => d.TranslatePoint(new Point(), _root).Y - _hcTop + d.BaselineOffset - Ui.CapHeight(d);
+            Point AtTime(double x) { _root.UpdateLayout(); return _playerCard.Seek.TranslatePoint(new Point(x * _playerCard.Seek.ActualWidth, _playerCard.Seek.ActualHeight / 2), _root); }
+            ShowPlayer(Timed("Mute", 60, 240, seek: false), music); Run();
+            bool noTime = _playerCard.Seek.IsVisible, noLength;
+            ShowPlayer(Timed("Endless", 60, 0), music); Run(); noLength = _playerCard.Seek.IsVisible;
+            ShowPlayer(Timed("Live", 60, 4e6), music); Run();
+            Check("an app that tells no time or allows no seeking has the player as before", !noTime && !noLength && !_playerCard.Seek.IsVisible && Near(_cardBottom.Value - _cardTop.Value, plainH, 0.2) && Near(Center(_playerCard.Slider).Y - _hcTop, plainY, 0.1));
+            ShowPlayer(Timed("Song", 65, 245), music); Run(); _root.UpdateLayout();
+            var (passedT, wholeT) = _playerCard.Times;
+            Check($"with the time the card is 41 taller, the buttons and the volume go down ({_cardBottom.Value - _cardTop.Value - plainH:0.0} {Center(_playerCard.Slider).Y - _hcTop - plainY:0.0})",
+                  Near(_cardBottom.Value - _cardTop.Value, plainH + 41, 0.2) && Near(Center(_playerCard.Slider).Y - _hcTop, plainY + 41, 0.6));   // an odd height: the card may begin at half a pixel
+            double seekLeft = _playerCard.Seek.TranslatePoint(new Point(), _playerCard).X, digitsTop = InkTop(passedT), playTop = PlayerCard.AtPlay.Y + 41 - 19;
+            Check($"the line is 206 long, 24 from the round edge and 14 from the screen; 16 above it, 12 to the digits, 16 to the button ({seekLeft:0.0} {SeekLine():0.0} {digitsTop:0.0} {(SeekLine() - 70 + playTop - digitsTop - Ui.CapHeight(passedT)):0.0})",
+                  _playerCard.Seek.ActualWidth == 206 && Near(seekLeft, 24, 0.01) && Near(PlayerCard.CardW - seekLeft - 206, 14, 0.01) && Near(SeekLine(), 24 + 28 + 16 + 2, 0.6) && Near(digitsTop, SeekLine() + 2 + 12, 0.6) && Near(SeekLine() - 70 + playTop - digitsTop - Ui.CapHeight(passedT), 16, 0.6));
+            Check($"what has passed is left, the whole length right, 13 Regular ({passedT.Text} {wholeT.Text})", passedT.Text == "1:05" && wholeT.Text == "4:05" && passedT.FontSize == 13 && passedT.FontWeight == FontWeights.Normal && passedT.Foreground == Theme.ArtText2
+                  && Near(passedT.TranslatePoint(new Point(), _playerCard).X, 24, 0.1) && Near(wholeT.TranslatePoint(new Point(wholeT.ActualWidth, 0), _playerCard).X, PlayerCard.CardW - 14, 0.1));
+            Check("the line is filled as far as the track has got", Near(_playerCard.Seek.Value, 65.0 / 245, 0.002) && !_playerCard.Seek.ShowsValue);
+            double loudAtSeek = music.Volume;
+            Down(AtTime(0.5)); Run(2); bool heldAt = passedT.Text == "2:02" && sought.Count == 0;
+            ShowPlayer(Timed("Song", 66, 245), music); Run(5);
+            bool unmoved = Near(_playerCard.Seek.Value, 0.5, 0.01);
+            Move(AtTime(0.8)); Run(2); bool followed = passedT.Text == "3:16" && sought.Count == 0;
+            await Task.Delay(300); Run(2);
+            var seekPill = Below(_playerCard.Seek).OfType<Border>().First(b => b.Child is TextBlock);
+            double overDigits = digitsTop - (seekPill.TranslatePoint(new Point(0, seekPill.ActualHeight), _root).Y - _hcTop);
+            Check($"the pill with the time leaves 3 to the digits under it ({seekPill.ActualWidth:0}x{seekPill.ActualHeight:0}, {overDigits:0.0})", seekPill.ActualWidth == 44 && seekPill.ActualHeight == 22 && Near(overDigits, 3, 0.6));
+            Up(AtTime(0.8)); Run(3);
+            Check($"a drag along the time: news of the app do not move it, the place is given out once, on release ({heldAt} {unmoved} {followed} {sought.Count})", heldAt && unmoved && followed && sought.Count == 1 && sought[0].Title == "Song" && Near(sought[0].To, 196, 1) && Near(_playerCard.Seek.Value, 0.8, 0.01) && music.Volume == loudAtSeek);
+            sought.Clear(); ShowPlayer(Timed("Song", 100, 245), music); Run();
+            Wheel(AtTime(0.2), 120); Wheel(AtTime(0.2), 120); Wheel(AtTime(0.2), -120); Wheel(AtTime(0.2), 120); Run(2);
+            bool shownAt = passedT.Text == "1:50" && sought.Count == 0;
+            await Task.Delay(400); Run(2);
+            Check($"the wheel over the time: 5 seconds a step, given out once when it rests ({passedT.Text} {sought.Count})", shownAt && sought.Count == 1 && Near(sought[0].To, 110, 0.1) && music.Volume == loudAtSeek);
+            sought.Clear();
+            Access.Change(_playerCard.Seek, 0);
+            _keys = true; _focus = _playerCard.Seek; OnKey(System.Windows.Input.Key.Right); OnKey(System.Windows.Input.Key.Right); OnKey(System.Windows.Input.Key.Left); _keys = false; _focus = null;
+            await Task.Delay(400); Run(2);
+            Check("the arrow keys too", sought.Count == 1 && Near(sought[0].To, 5, 0.1));
+            Check("a screen reader hears the time: " + Access.Of(_playerCard.Seek).Name(), Access.Of(_playerCard.Seek).Name().EndsWith(": 0:05 / 4:05"));
+            Wheel(Center(_playerCard.Slider), 120); Run(2);
+            Check("the wheel elsewhere is still the volume", music.Volume > loudAtSeek && sought.Count == 1);
+            sought.Clear(); Down(AtTime(0.5)); ShowPlayer(Timed("After", 0, 200), music); Run(2); Up(AtTime(0.5)); Run(3);
+            Check("a place chosen as the next track began is not given to it", sought.Count == 0 && _playerCard.Track.Title == "After" && passedT.Text == "0:00");
+            Down(AtTime(0.25)); Up(AtTime(0.25)); Down(AtTime(0.25)); Up(AtTime(0.25)); Run(2);
+            Check("a double click on the time stays there", passedT.Text == "0:50");
+            ShowPlayer(Covered("Tall", wideCover), music); Run();
+            { var coveredTime = Timed("Tall", 5025, 7265); coveredTime.Cover = wideCover; ShowPlayer(coveredTime, music); Run(); _root.UpdateLayout(); }
+            Check("with a cover the line keeps its 16, an hour is written out", Near(SeekLine(), 24 + 36 + 16 + 2, 0.6) && Near(_cardBottom.Value - _cardTop.Value, plainH + 49, 0.2) && passedT.Text == "1:23:45" && wholeT.Text == "2:01:05");
+            int playedBefore = sent.Count;
+            Click(Part(new Point(PlayerCard.AtPlay.X, PlayerCard.AtPlay.Y + 49)));
+            Check("the buttons work under the time", sent.Count == playedBefore + 1);
+            _playerCard.SeekTo -= hears;
+            {
+                var zero = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc); DateTime After(double s) => zero.AddSeconds(s);
+                Track Told1(double at, double when, bool plays) => new Track { Title = "S", CanSeek = true, Playing = plays, Duration = TimeSpan.FromSeconds(100), Position = TimeSpan.FromSeconds(at), At = After(when), Told = (TimeSpan.FromSeconds(at), After(when)) };
+                double Sec(Track s, double when) => s.Now(After(when)).TotalSeconds;
+                var told0 = Told1(10, 0, true);
+                Check("between two reports the time runs by the clock, up to the end; paused it stands", Sec(told0, 7) == 17 && Sec(told0, 500) == 100 && Sec(Told1(10, 0, false), 7) == 10);
+                var toldOff = Told1(10, 0, false); toldOff.Follow(told0, After(20));
+                var toldAgain = Told1(10, 0, true); toldAgain.Follow(toldOff, After(50));
+                Check("an app that pauses without telling the time stays where the clock was", Sec(toldOff, 40) == 30 && Sec(toldAgain, 55) == 35);
+                var twitch = Told1(17.2, 7, true); twitch.Follow(told0, After(8)); var toldFar = Told1(60, 7, true); toldFar.Follow(told0, After(8));
+                Check("a report that differs by a moment does not move it, a real jump does", twitch.Position == told0.Position && twitch.At == told0.At && Sec(toldFar, 8) == 61);
+                var put = told0.Moved(TimeSpan.FromSeconds(50)); var oldNews = Told1(10, 0, true); oldNews.Follow(put, put.At);
+                Check("an old report after a jump does not bring it back", oldNews.Position.TotalSeconds == 50);
+            }
             ShowPlayer(null, null);
             Check("a short title stands still, a long one runs", !new Marquee("T", 13, FontWeights.SemiBold, Brushes.White, 141).Runs
                   && new Marquee(string.Concat(Enumerable.Repeat("Длинное название ", 5)), 13, FontWeights.SemiBold, Brushes.White, 141).Runs);
@@ -1946,21 +2471,36 @@ namespace EdgeMixer
             foreach (var a in _mixer.Apps)
             {
                 var (sign, name) = _mixer.PartsOf(a);
-                double signMid = Center(sign).Y, letters = In(name, 0, 0).Y + name.FontFamily.Baseline * name.FontSize - Ui.CapHeight(name) / 2, dotTop = Center(_mixer.SliderOf(a)).Y - MiniSlider.Dot / 2;
+                double signMid = Center(sign).Y, letters = In(name, 0, 0).Y + name.FontFamily.Baseline * name.FontSize - Ui.CapHeight(name) / 2, lineTop = Center(_mixer.SliderOf(a)).Y - MiniSlider.Line / 2;
                 double boxLeft = Center(sign).X - Dim.RingIcon / 2, titleLeft = In(_mixer.Title, 0, 0).X;
-                if (!Near(letters, signMid, 0.6) || !Near(dotTop - signMid - Dim.RingIcon / 2, 8, 0.6) || !Near(boxLeft, titleLeft, 0.6) || !Near(In(_mixer.SliderOf(a), 0, 0).X, titleLeft, 0.6)
+                if (!Near(letters, signMid, 0.6) || !Near(lineTop - signMid - Dim.RingIcon / 2, 12, 0.6) || !Near(boxLeft, titleLeft, 0.6) || !Near(In(_mixer.SliderOf(a), 0, 0).X, titleLeft, 0.6)
                     || !Near(In(name, 0, 0).X - boxLeft - Dim.RingIcon, Dim.Gap, 0.6) || name.FontSize != Ui.FsHeading)
-                    askew.Add($"{a.Name} icon {signMid:0.0} {boxLeft:0.0} text {letters:0.0} knob {dotTop:0.0}");
+                    askew.Add($"{a.Name} icon {signMid:0.0} {boxLeft:0.0} text {letters:0.0} line {lineTop:0.0}");
             }
-            Check("the mixer: the icon and the name are in one line, the slider is 8 under them, all begin where the title does " + string.Join("; ", askew), askew.Count == 0);
+            Check("the mixer: the icon and the name are in one line, the slider is 12 under them, all begin where the title does " + string.Join("; ", askew), askew.Count == 0);
+            Check("the mixer: the names are Medium, the title is Bold", _mixer.Apps.All(x => _mixer.PartsOf(x).name.FontWeight == FontWeights.Medium) 
+                && ((Typeface)typeof(TrackedText).GetField("_face", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(_mixer.Title)).Weight == FontWeights.Bold);
+            {
+                var stack = _mixer.Apps.ToList();
+                var between = stack.Zip(stack.Skip(1), (up, low) => Center(_mixer.PartsOf(low).icon).Y - Dim.RingIcon / 2 - Center(_mixer.SliderOf(up)).Y - MiniSlider.Line / 2).ToList();
+                Check("the mixer: 16 from a line to the next icon " + string.Join(" ", between.Select(g => g.ToString("0.0"))), between.Count == 5 && between.All(g => Near(g, 16, 0.1)));
+                // the pointer just over and just under the border of two rows
+                bool Hits(double y, FrameworkElement row) { for (var h = _root.InputHitTest(new Point(Center(_mixer.SliderOf(stack[0])).X, y)) as DependencyObject; h != null; h = VisualTreeHelper.GetParent(h)) if (h == row) return true; return false; }
+                var rowsOf = stack.Select(x => (FrameworkElement)VisualTreeHelper.GetParent(_mixer.SliderOf(x))).ToList();
+                double border = rowsOf[1].TranslatePoint(new Point(), _root).Y;
+                Check("the mixer: a slider does not take the pointer from the next row", Hits(border - 0.5, rowsOf[0]) && Hits(border + 0.5, rowsOf[1]) && Hits(border + 2, rowsOf[1]));
+                var lastPill = _mixer.SliderOf(stack[^1]); var window = (FrameworkElement)VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(rowsOf[^1]));
+                double pillEnds = lastPill.TranslatePoint(new Point(0, lastPill.ActualHeight / 2 + MiniSlider.PillH / 2), window).Y;
+                Check($"the mixer: the pill of the last row is not cut ({pillEnds:0.0} of {window.ActualHeight:0.0})", pillEnds <= window.ActualHeight + 0.05);
+            }
             {
                 // the pictures and the signs are as large as in the rings of the column
                 double Drawn(FrameworkElement host) => host is Image ? host.ActualWidth : Below(host).OfType<VectorIcon>().First().ActualWidth;
                 var sizesOff = _mixer.Apps.Where(x => _mixer.PartsOf(x).icon is Image or SlashHost && !Near(Drawn(_mixer.PartsOf(x).icon), x.Mono ? 20 : Dim.RingIcon, 0.1)).Select(x => $"{x.Name} {Drawn(_mixer.PartsOf(x).icon):0.0}").ToList();
                 Check("the mixer: the icons are as large as in the column " + string.Join("; ", sizesOff), sizesOff.Count == 0);
             }
-            Check("the mixer: the title is at the top, the rows are 59 apart", In(_mixer.Title, 0, 0).Y < In(_mixer.PartsOf(_mixer.Apps.First()).icon, 0, 0).Y
-                && Near(Center(_mixer.SliderOf(_mixer.Apps.ElementAt(1))).Y - Center(_mixer.SliderOf(_mixer.Apps.First())).Y, 59, 0.1) && Near(_mixer.Needed, 56 + 6 * 59 + 68, 0.1));
+            Check("the mixer: the title is at the top, the rows are 55 apart", In(_mixer.Title, 0, 0).Y < In(_mixer.PartsOf(_mixer.Apps.First()).icon, 0, 0).Y
+                && Near(Center(_mixer.SliderOf(_mixer.Apps.ElementAt(1))).Y - Center(_mixer.SliderOf(_mixer.Apps.First())).Y, 55, 0.1) && Near(_mixer.Needed, 56 + 6 * 55 + 68, 0.1));
             Check("the mixer: no empty room under the rows, the button stays in its corner", Near(_cardBottom.Value - _cardTop.Value, _mixer.Needed, 1) && Near(Center(_gear).Y, _cardBottom.Value - Dim.G - Dim.Ring / 2, 1));
             {
                 var micName = _mixer.PartsOf(_audio.Mic).name; string micOn = micName.Text;
@@ -1975,7 +2515,7 @@ namespace EdgeMixer
                     return (pill.Width, pill.Height, ((TextBlock)pill.Child).FontSize);
                 }
                 var knobHere = KnobOf(_mixer.SliderOf(_audio.Mic));
-                Check($"the mixer: the knob and its number are as large as in the cards {knobHere}", knobHere == KnobOf(_hcSlider) && knobHere.Item3 == Ui.FsBody);
+                Check($"the mixer: the knob and its number are as large as in the cards {knobHere}", knobHere == KnobOf(_hcSlider) && knobHere.Item3 == Ui.FsFootnote);
                 foreach (var m in new[] { _mixer.SliderOf(_audio.Mic), _hcSlider }) m.GetType().GetMethod("Morph", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(m, new object[] { false, false });
             }
             { var (pillTight, pillSeen) = TightSliders(); Check($"the pill keeps clear of the letters: mixer ({pillSeen}) " + pillTight, pillTight == "" && pillSeen == 6); }
@@ -2126,7 +2666,8 @@ namespace EdgeMixer
 
             // the log
             var about = System.Diagnostics.FileVersionInfo.GetVersionInfo(Environment.ProcessPath);
-            Check("the program is called Hubby: window, tray, Task Manager", Title == "Hubby" && Program.AppName == "Hubby" && about.FileDescription == "Hubby" && about.ProductName == "Hubby");
+            Check("the program is called Hubby: window, tray, Task Manager", Title == "Hubby" && Program.AppName == "Hubby" && about.FileDescription == "Hubby" && about.ProductName == "Hubby"
+                && System.IO.Path.GetFileName(Environment.ProcessPath) == "Hubby.exe" && System.Diagnostics.Process.GetCurrentProcess().ProcessName == "Hubby");
             string logFile = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "EdgeMixer-test-" + Guid.NewGuid().ToString("N"), "test.log");
             try
             {
@@ -2424,7 +2965,7 @@ namespace EdgeMixer
             SyncItems(); Run(200);
             RingItem Item(string name) => _items.First(i => i.App.Name == name && !i.Removing);
             List<VoicePerson> Crowd(int n) => Enumerable.Range(0, n).Select(i => new VoicePerson("p" + i, "Человек " + i, 80, i == 1)).ToList();
-            Point Along(FrameworkElement el, double x) { _root.UpdateLayout(); return el.TranslatePoint(new Point(6 + x * (el.ActualWidth - 12), el.ActualHeight / 2), _root); }
+            Point Along(FrameworkElement el, double x) { _root.UpdateLayout(); return el.TranslatePoint(new Point(el is MiniSlider ? x * el.ActualWidth : 6 + x * (el.ActualWidth - 12), el.ActualHeight / 2), _root); }   // the line of a slider counts from end to end
             double LoudOf(int i) => _testPeople[i].Volume;
             string Column() => string.Join(",", _items.Where(i => !i.Removing).OrderBy(i => i.Offset.Target).Select(i => i.App.IsMaster ? "M" : i.App.IsSystem ? "S" : i.App.IsMic ? "I" : i.App.Name));
             string apps = string.Join(",", SampleApps.Select(a => a.name));
@@ -2452,6 +2993,30 @@ namespace EdgeMixer
             Check("the wheel over a name changes that person alone, and unmutes them", Near(LoudOf(1), 81, 0.01) && !_testPeople[1].Mute && LoudOf(0) == 80 && LoudOf(2) == 80 && Item("Discord").App.Volume == own);
             Check("a screen reader hears whose volume it is, out of 200", System.Windows.Automation.AutomationProperties.GetName(_personRows[2].Slider) == "Человек 2"
                   && System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(_personRows[2].Slider).GetPattern(System.Windows.Automation.Peers.PatternInterface.RangeValue) is System.Windows.Automation.Provider.IRangeValueProvider { Value: 80, Maximum: 200 });
+            // the sign of each person
+            {
+                _testPeople = Crowd(3).Select(p => p with { Mute = false, Volume = p.Id == "p2" ? 145 : 80 }).ToList(); Run(60); _root.UpdateLayout();
+                var her = _personRows[2]; var mate = _personRows[1];
+                double SignX(VolumeIcon s) => s.TranslatePoint(new Point(), _root).X;
+                double signOff = Center(her.Sign).Y - Center(her.Slider).Y;
+                Check($"each person has the speaker of the card, level with it, 10 before the line ({signOff:0.0})", Near(SignX(her.Sign), SignX(_hcVolIcon), 0.1) && Near(her.Slider.TranslatePoint(new Point(), _root).X, _hcSlider.TranslatePoint(new Point(), _root).X, 0.1)
+                    && Near(her.Slider.TranslatePoint(new Point(), _root).X - SignX(her.Sign) - VolumeIcon.Wide, 10, 0.1) && Near(signOff, 0, 0.1) && her.Sign.Waves == 3);
+                Click(Center(her.Sign)); Run(60);
+                bool offNow = _testPeople[2] is { Mute: true, Volume: 145 } && her.Slider.Value == 0 && her.Sign.Crossed == 1 && her.Sign.Opacity < 0.7 && her.Ink.Color == Theme.MutedName;
+                Check("a click turns off that person alone: the line is empty, the sign crossed out, the name grey, the volume kept", offNow && !_testPeople[0].Mute && !_testPeople[1].Mute && mate.Ink.Color == Theme.Text.Color && Near(mate.Slider.Value, 0.4, 0.001));
+                Check("a screen reader hears whose sound it is", System.Windows.Automation.AutomationProperties.GetName(her.Sign) == "Человек 2" + Loc.S(", выключить звук", ", mute") && Access.Of(her.Sign).On());
+                Wheel(Along(her.Name, 0), -120); Run(2); bool stayed = _testPeople[2] is { Mute: true, Volume: 145 };
+                Click(Center(her.Sign)); Run(60);
+                Check("the wheel down leaves it off, the second click brings the volume back", stayed && _testPeople[2] is { Mute: false, Volume: 145 } && Near(her.Slider.Value, 0.725, 0.001) && her.Sign.Crossed == 0 && her.Sign.Opacity == 1 && her.Ink.Color == Theme.Text.Color);
+                Click(Center(her.Sign)); Run(60); Wheel(Along(her.Name, 0), 120); Run(2);
+                Check("the wheel up turns the sound on, from the volume it had", _testPeople[2] is { Mute: false } && Near(LoudOf(2), 146, 0.01) && Near(her.Slider.Value, 0.73, 0.001));
+                Click(Center(her.Sign)); Run(60); Down(Along(her.Slider, 0.25)); Up(Along(her.Slider, 0.25)); Run(60);
+                Check("so does the slider", _testPeople[2] is { Mute: false } && Near(LoudOf(2), 50, 0.1) && her.Sign.Crossed == 0);
+                Down(Along(her.Slider, 0)); Up(Along(her.Slider, 0)); Run(60); bool crossedOut = her.Sign.Crossed == 1 && LoudOf(2) == 0;
+                Click(Center(her.Sign)); Run(60);
+                Check("pulled down to 0, a click brings back the last volume", crossedOut && Near(LoudOf(2), 50, 0.1) && !_testPeople[2].Mute);
+                _testPeople = Crowd(3); Run(60);
+            }
             bool noBar = !_peopleBar.IsVisible && _cardBottom.Value < ColBottom() + 0.1;
             int crowd = 3;
             do { _testPeople = Crowd(++crowd); Run(); } while (!_peopleBar.IsVisible && crowd < 40);
@@ -2469,9 +3034,9 @@ namespace EdgeMixer
             Check("pulling the thumb moves the list, to the last one and no further", stays && middle && ending && Near(Shown(13) + PersonH, listH, 0.6) && _barHeld == null);
             Down(Bar(thumbH / 2 + 1)); Up(Bar(thumbH / 2 + 1)); Run(2);
             Check("a click beside it brings it there, nobody's volume changes", _peopleScroll < 5 && _testPeople.All(p => p.Volume == 80));
-            Down(Along(_personRows[1].Slider, 1)); Run(2); await Task.Delay(350); Run(2);   // the pill opens by the clock
+            Down(Along(_personRows[1].Slider, 0.99)); Move(Along(_personRows[1].Slider, 1)); Run(2); await Task.Delay(350); Run(2);   // the pill opens by the clock
             var number = Below(_personRows[1].Slider).OfType<Border>().First(b => b.Child is TextBlock);
-            Check("the pill with the number keeps clear of it", number.ActualWidth > 30 && number.TranslatePoint(new Point(number.ActualWidth, 0), _peopleBar).X <= 0.6);
+            Check($"the pill with the number keeps clear of it ({number.ActualWidth:0.0} {number.TranslatePoint(new Point(number.ActualWidth, 0), _peopleBar).X:0.0})", number.ActualWidth > 30 && number.TranslatePoint(new Point(number.ActualWidth, 0), _peopleBar).X <= 0.6);
             Up(Along(_personRows[1].Slider, 1)); _testPeople = Crowd(14); Run();
             double scrollWas = _peopleScroll;
             Wheel(Bar(listH / 2), -120);
@@ -2488,8 +3053,8 @@ namespace EdgeMixer
             StartKeys(); FocusOn(Item("Discord").Root); Run();
             var way = new List<FrameworkElement>();
             bool up = false;   // the wheel left the list at its end: the first person has to come back
-            for (int i = 0; i < 17; i++) { OnKey(System.Windows.Input.Key.Tab); Run(20); way.Add(_focus); up |= _focus == _personRows[0].Slider && _peopleScroll == 0; if (_focus == _personRows[13].Slider) break; }
-            Check("Tab goes through all the people before the actions", _personRows.Select(r => (FrameworkElement)r.Slider).SequenceEqual(way.SkipWhile(e => e != _personRows[0].Slider)));
+            for (int i = 0; i < 32; i++) { OnKey(System.Windows.Input.Key.Tab); Run(20); way.Add(_focus); up |= _focus == _personRows[0].Slider && _peopleScroll == 0; if (_focus == _personRows[13].Slider) break; }
+            Check("Tab goes through all the people before the actions, first the sign, then the slider", _personRows.SelectMany(r => new FrameworkElement[] { r.Sign, r.Slider }).Skip(1).SequenceEqual(way.SkipWhile(e => e != _personRows[0].Slider)));
             Check("and the list follows", up && _peopleScroll > 0 && _personRows[13].Slider.TranslatePoint(new Point(0, SliderH), _root).Y <= _peopleView.TranslatePoint(new Point(0, _peopleView.Height), _root).Y + 6.6);
             OnKey(System.Windows.Input.Key.Right); bool more = Near(LoudOf(13), 81, 0.01);
             OnKey(System.Windows.Input.Key.End); bool most = Near(LoudOf(13), 200, 0.01);
@@ -2655,12 +3220,26 @@ namespace EdgeMixer
             Check("the name in the card: no window for the main volume, system sounds and the microphone", noWindow && opens.Count == 1);
             SetHovered(null); Run();
 
-            // the switches are lime in every theme, the charge of the devices stays green
+            // the switches are grey in every theme, the charge of the devices stays green
             foreach (int theme in new[] { 2, 3, 0 })
             {
                 SetTheme(theme);
-                Check($"theme {theme}: a switch that is on is the blue of the logo and seen on its row, with a white knob, the charge is green", Theme.ToggleOn.Color == Color.FromRgb(0x42, 0x59, 0xFF)
-                    && Theme.ToggleKnobOn == Colors.White && Theme.Contrast(Theme.ToggleKnobOn, Theme.ToggleOn.Color) > 4.5 && Theme.Contrast(Theme.ToggleOn.Color, Ui.Mix(Theme.Bg.Color, Color.FromRgb(Theme.Cell.Color.R, Theme.Cell.Color.G, Theme.Cell.Color.B), Theme.Cell.Color.A / 255.0)) >= 3 && Theme.ToggleKnob == Colors.White && Theme.Charge.Color.G > 1.5 * Theme.Charge.Color.R);
+                Color Solid(Color ground, Color over) => Ui.Mix(ground, Color.FromRgb(over.R, over.G, over.B), over.A / 255.0);
+                Color swOn = Theme.ToggleOn.Color, swOff = Theme.ToggleOff.Color, swFrame = Solid(theme == 3 ? Color.FromRgb(0x14, 0x16, 0x18) : Theme.Bg.Color, Theme.Cell.Color);
+                double onFrame = Theme.Contrast(swOn, swFrame), offFrame = Theme.Contrast(swOff, swFrame), onOff = Theme.Contrast(swOn, swOff), knobOn = Theme.Contrast(Theme.ToggleKnobOn, swOn);
+                // the owner chose the greys: a white knob on #9A9A9A has 2.8, on the former blue it had more than 4.5
+                Check($"theme {theme}: switches are solid greys, the one that is on is seen on its row and far from off, the knob is white, the charge is green (on {swOn} to frame {onFrame:0.00}, off {swOff} to frame {offFrame:0.00}, on to off {onOff:0.00}, knob {knobOn:0.00})",
+                      (swOn, swOff) == (theme == 2 ? (Color.FromRgb(0x3A, 0x3A, 0x3A), Color.FromRgb(0x8A, 0x8A, 0x8A)) : (Color.FromRgb(0x9A, 0x9A, 0x9A), theme == 3 ? Color.FromRgb(0x5A, 0x5A, 0x5A) : Color.FromRgb(0x3A, 0x3A, 0x3A)))
+                      && Theme.ToggleKnobOn == Colors.White && Theme.ToggleKnob == Colors.White && knobOn > (theme == 2 ? 4.5 : 2.8) && onFrame >= 3 && onOff >= (theme == 3 ? 2.4 : 3) && offFrame >= (theme == 2 ? 3 : 1.5)
+                      && Theme.Charge.Color.G > 1.5 * Theme.Charge.Color.R);
+                if (theme == 3)
+                {
+                    // black glass over a white and a black window: the menu has no frame, the settings have one
+                    double Off(Color window, bool framed) { var glass = Ui.Mix(window, Colors.Black, GlassTint); return Theme.Contrast(swOff, framed ? Solid(glass, Theme.Cell.Color) : glass); }
+                    double menuWhite = Off(Colors.White, false), rowWhite = Off(Colors.White, true), menuBlack = Off(Colors.Black, false), rowBlack = Off(Colors.Black, true);
+                    Check($"glass: a switch that is off is seen over any window (white: menu {menuWhite:0.00}, frame {rowWhite:0.00}; black: menu {menuBlack:0.00}, frame {rowBlack:0.00})", new[] { menuWhite, rowWhite, menuBlack, rowBlack }.Min() >= 1.5);
+                }
+                Check($"theme {theme}: the ring of the VPN and the dot of a new version stay blue", Theme.Accent.Color == Color.FromRgb(0x42, 0x59, 0xFF) && _vpnRing.Stroke == Theme.Accent && _updateDot.Fill == Theme.Accent);
             }
 
             // the safe zone: from a button to the corners of its card, past the buttons beside it
@@ -2721,7 +3300,7 @@ namespace EdgeMixer
                 hushApp.Mute = true; Wake(); Run(50); bool hushAtOnce = !_hcSlider.ShowsValue && KnobSays(_hcSlider) == toldBefore;
                 Run(); bool still0 = !_hcSlider.ShowsValue && _hcSlider.Value == 0 && KnobSays(_hcSlider) == toldBefore;
                 hushApp.Mute = false; Run();
-                Check("muted: the pill becomes the dot at once, its number does not count down", openBefore && toldBefore != "0" && hushAtOnce && still0 && _hcSlider.ShowsValue && KnobSays(_hcSlider) == toldBefore);
+                Check("muted: the pill folds into the line at once, its number does not count down", openBefore && toldBefore != "0" && hushAtOnce && still0 && _hcSlider.ShowsValue && KnobSays(_hcSlider) == toldBefore);
                 hushApp.Mute = hushWas; Run(); await Task.Delay(900);
             }
             async Task NumberGone() { for (int i = 0; i < 40 && _hcSlider.ShowsValue; i++) await Task.Delay(100); }   // a busy computer is late
@@ -2750,6 +3329,7 @@ namespace EdgeMixer
             Check("the volume sign: a microphone has its own", _hcVolIcon.IsVisible && _hcVolIcon.IsMic);
             solo.Volume = volWas; SetHovered(null); Run();
 
+            _testApart = false;
             // the app that plays and the player are one button
             AudioApp tuned = _audio.AllApps.First(a => IsApp(a) && !a.IsDiscord && a != solo && CanOpen(a)), rival = _audio.AllApps.First(a => IsApp(a) && !a.IsDiscord && a != solo && a != tuned);
             var said = new List<PlayerCommand>();
@@ -2781,6 +3361,18 @@ namespace EdgeMixer
             Point PartAt(Point p) => _playerCard.TranslatePoint(p, _root);
             Check("one card: it is the card of the app with the player in it", _extra == Extra.None && _hovered == duo && _playerCard.IsVisible && _hcMore.IsVisible && !_hcTitleBtn.IsVisible && !_playerCard.Slider.IsVisible
                 && Near(_cardBottom.Value - _cardTop.Value, PlayerCard.CardH, 1.1) && Near(Center(_hcSlider).Y - _hcTop, PlayerCard.AtSlider.Y, 0.6));
+            {
+                var long1 = Tune("T"); (long1.Playing, long1.CanSeek, long1.Duration, long1.Position, long1.At) = (false, true, TimeSpan.FromSeconds(200), TimeSpan.FromSeconds(50), DateTime.UtcNow);
+                float volumeWas = tuned.Volume; var seekAsked = new List<double>(); Action<Track, TimeSpan> ask = (_, to) => seekAsked.Add(to.TotalSeconds);
+                _playerCard.SeekTo += ask;
+                ShowPlayer(long1, tuned); Run(200); UpdateLayout();
+                Check("one card: the time fits in, the volume of the app goes down for it", _playerCard.Seek.IsVisible && Near(_cardBottom.Value - _cardTop.Value, PlayerCard.CardH + 41, 1.1) && Near(Center(_hcSlider).Y - _hcTop, PlayerCard.AtSlider.Y + 41, 0.6)
+                    && Near(Center(_hcMore).Y - _hcTop, PlayerCard.AtInfo.Y, 0.6));
+                Click(Center(_playerCard.Seek)); Run(3);
+                Check("one card: a click on the line goes to that place, the volume stays", seekAsked.Count == 1 && Near(seekAsked[0], 100, 1) && tuned.Volume == volumeWas);
+                _playerCard.SeekTo -= ask;
+                ShowPlayer(Tune("T"), tuned); Run(200); UpdateLayout();
+            }
             Click(PartAt(PlayerCard.AtPrevious)); Click(PartAt(PlayerCard.AtPlay)); Click(PartAt(PlayerCard.AtNext));
             Check("one card: back, pause, forward", said.SequenceEqual(new[] { PlayerCommand.Previous, PlayerCommand.Toggle, PlayerCommand.Next }));
             Click(PartAt(PlayerCard.AtInfo));
@@ -2870,7 +3462,7 @@ namespace EdgeMixer
                 SetHovered(ItemOf(tuned)); Run(); UpdateLayout();
                 var sleeve = Below(_playerCard).OfType<Image>().First(i => i.IsVisible && i.ActualHeight >= 28);
                 double playerTop = sleeve.TranslatePoint(new Point(), _root).Y - _cardTop.Value, playerUnder = _cardBottom.Value - Center(_hcSlider).Y - 2;
-                Check($"the player has the same room above and below as the small card ({playerTop:0.0} and {smallTop:0.0}, {playerUnder:0.0} and {smallUnder:0.0}; inside {smallIn:0.0})", Near(playerTop, Dim.CardEdge, 1) && Near(smallTop, Dim.CardEdge, 1) && Near(playerUnder, Dim.CardEdge, 1) && Near(smallUnder, Dim.CardEdge, 1) && Near(smallIn, Dim.CardInside, 1.01));
+                Check($"the player has the same room above and below as the small card ({playerTop:0.0} and {smallTop:0.0}, {playerUnder:0.0} and {smallUnder:0.0}; inside {smallIn:0.0})", Near(playerTop, Dim.CardEdge, 0.1) && Near(smallTop, Dim.CardEdge, 0.5) && Near(playerUnder, Dim.CardEdge, 0.1) && Near(smallUnder, Dim.CardEdge, 0.1) && Near(smallIn, Dim.CardInside, 1));
                 SetHovered(ItemOf(coverWas ?? tuned)); Run();
             }
                 Check("gradient: under the card of the app that plays too", _playerCard.Backdrop.IsVisible && Near(_playerCard.Backdrop.Opacity, 1, 0.01) && _hcSlider.Rail == Theme.ArtRail);
@@ -2884,16 +3476,20 @@ namespace EdgeMixer
                 PollAt(RingAt(ItemOf(tuned))); Run(200); UpdateLayout(); said.Clear(); said.AddRange(saidBefore);
             }
 
-            // nothing moves under the pointer
-            double ringStood = duo.Offset.Target;
+            // nothing moves under the pointer: the others make room around it
+            double RingY(RingItem it) => _colCY.Value - _colH.Value / 2 + it.Offset.Value;
+            double ringStood = RingY(duo);
             ShowPlayer(Tune("Other"), rival); SyncItems(); Run(200); UpdateLayout();
             Click(RingAt(duo)); bool mutesAgain = tuned.Mute && said.Count == 3; tuned.Mute = false;
-            Check("one button: another app plays while the card is open: the rings stay, the card is a plain one", duo.Offset.Target == ringStood && _hovered == duo && !_playerCard.IsVisible && _hcTitleBtn.IsVisible && !duo.PlayBadge.IsVisible && mutesAgain);
+            Check("one button: another app plays while the card is open: it is the player at once, the ring under the pointer stays, its card is a plain one", Near(RingY(duo), ringStood, 0.1) && _merged == rival && _hovered == duo && !_playerCard.IsVisible && _hcTitleBtn.IsVisible && !duo.PlayBadge.IsVisible && mutesAgain);
             Settle();
             Check("one button: once it is closed the other app has the place", _merged == rival && Near(ItemOf(rival).Offset.Value, _playerOff.Value, 0.1) && ItemOf(tuned) != null && ItemOf(rival).PlayBadge.IsVisible);
             _settings.Hidden.Add(new HiddenApp { Key = rival.PinKey, Name = rival.Name }); Settle();
             Check("one button: a hidden app stays hidden, the player has its own button", _merged == null && ItemOf(rival) == null && _playerCard.Button.IsVisible);
+            HiddenPlayerChecks(Check, rival, n => Run(n), Settle, Click, RightClick, said);
             _settings.Hidden.Clear(); Settle();
+            SecondPlayerChecks(Check, rival, tuned, n => Run(n), Settle, Click, said);
+            LiveChecks(Check, rival, tuned, n => Run(n), Settle, RightClick);
             ShowPlayer(null, null); Settle();
             Check("one button: nothing plays: two buttons again", _merged == null && _playerCard.Button.IsVisible && LiveCount == ringsBefore && Near(_colH.Value, tallBefore, 0.2) && _items.All(i => !i.PlayBadge.IsVisible));
             _keys = false; _focus = null; SetHovered(null); Run();
@@ -3032,6 +3628,8 @@ namespace EdgeMixer
             _testHints = true; _settings.HintsShown = false;
             Expand(); Run(); UpdateLayout();
             Check("the first time the panel opens with a hint beside an app", HintOpen && _hintCard.Opacity == 1 && IsApp(_hintRing.App) && _hintTitle.Text == "Колесо" && _hintWhat.Text == "Громкость" && _cardTop.Value <= Seen(_hintRing.Root).Y && _cardBottom.Value >= Seen(_hintRing.Root).Y);
+            string hintFaults = PressFaults(_hintButton, _hintButton, Theme.CellHover, () => Theme.Current == 0 ? Theme.Cell : Theme.Chip);
+            Check("the button of the hints is seen under the pointer and pressed " + hintFaults, hintFaults == "" && _hint == HintWheel);
             PollAt(RingAt(ItemOf(solo))); Run();
             Check("pointing at a ring leaves the hint there", _hintCard.Opacity == 1 && !_hc.IsVisible);
             Click(RingAt(ItemOf(solo)));
@@ -3059,6 +3657,9 @@ namespace EdgeMixer
             // the tray menu from the keyboard
             ShowTrayMenu(new System.Drawing.Point(1700, 1040), () => { }); Run(10);
             string Lit() => _trayLit == null ? "" : AutomationProperties.GetName(_trayLit);
+            var trayRow = ((StackPanel)((Border)_tray.Content).Child).Children.OfType<ABorder>().First();
+            string trayLooks = string.Join(" ", PressLooks(trayRow, trayRow));
+            Check("a row of the tray menu is lit and pressed in the dark colours " + trayLooks, trayLooks == "#00FFFFFF #FF242424 #FF292929 #00FFFFFF #00FFFFFF" && _tray != null && _trayLit == null);
             _trayKey(System.Windows.Input.Key.Down); string firstRow = Lit();
             _trayKey(System.Windows.Input.Key.Up); string lastRow = Lit();
             _trayKey(System.Windows.Input.Key.Up); string outputRow = Lit();
@@ -3112,6 +3713,105 @@ namespace EdgeMixer
                 Check($"the rows of the mixer and the frames of the other panels keep 24 at the rounded side and 14 at the screen's, at both edges and in both directions ({string.Join(", ", sides)})", sides.All(d => d == "24 14"));
             }
 
+            // the switches: a flat capsule in a capsule
+            {
+                string swLang = Loc.Lang; bool swEdge = _settings.LeftEdge;
+                List<string> swShape = new List<string>(), swPlace = new List<string>(), swPressed = new List<string>(), swCut = new List<string>();
+                int swBig = 0, swSmall = 0; double swLeast = 999;
+                Rect SwKnob(Toggle t) => t.Knob.TransformToAncestor(t).TransformBounds(new Rect(t.Knob.RenderSize));
+                void SwShape(Toggle t, bool small)
+                {
+                    var (trackW, trackH, knobW, knobH) = small ? (40.0, 18.0, 22.0, 14.0) : (52.0, 24.0, 32.0, 20.0);
+                    if (small) swSmall++; else swBig++;
+                    bool was = t.IsOn;
+                    foreach (bool on in new[] { false, true })
+                    {
+                        t.Set(on, false); t.UpdateLayout();
+                        var k = SwKnob(t); var track = (Border)t.Children[0];
+                        bool fits = Near(track.ActualWidth, trackW, 0.01) && Near(track.ActualHeight, trackH, 0.01) && track.CornerRadius.TopLeft == trackH / 2
+                            && Near(k.Width, knobW, 0.01) && Near(k.Height, knobH, 0.01) && t.Knob.CornerRadius.TopLeft == knobH / 2 && t.Knob.Effect == null
+                            && Near(on ? trackW - k.Right : k.Left, 2, 0.01) && Near(k.Top, 2, 0.01) && Near(trackH - k.Bottom, 2, 0.01);
+                        if (!fits) swShape.Add($"{track.ActualWidth}x{track.ActualHeight} {(on ? "on" : "off")} {k}");
+                    }
+                    t.Set(was, false);
+                }
+                async Task SwPress(Toggle t)
+                {
+                    bool was = t.IsOn;
+                    foreach (bool on in new[] { false, true })
+                    {
+                        t.Set(on, false); t.UpdateLayout(); double rest = t.Knob.ActualWidth, widest = 0, least = 99;   // on the way the layout rounds the width, not the shift: half a pixel
+                        async Task Watch()
+                        {
+                            for (var sw = System.Diagnostics.Stopwatch.StartNew(); sw.ElapsedMilliseconds < 340; await Task.Delay(12))
+                            { t.UpdateLayout(); var k = SwKnob(t); widest = Math.Max(widest, k.Width); least = Math.Min(least, Math.Min(k.Left, t.ActualWidth - k.Right)); }
+                        }
+                        t.Press(true); await Watch(); var held = SwKnob(t);
+                        bool toMiddle = Near(on ? t.ActualWidth - held.Right : held.Left, 2, 0.05) && held.Width >= rest + 4 - 0.05;
+                        t.Set(!on, true); await Watch();
+                        if (!toMiddle || least < 1.4 || widest > t.ActualWidth - 4) swPressed.Add($"{t.ActualWidth} {(on ? "on" : "off")}: {held}, least {least:0.00}, widest {widest:0.0}");
+                    }
+                    t.Set(was, false);
+                }
+                // the row ends where its frame does, less 16; in the menu where the slider does
+                void SwPlace(Toggle t, FrameworkElement around, double want, string where)
+                {
+                    Rect In(FrameworkElement e) => e.TransformToAncestor(this).TransformBounds(new Rect(e.RenderSize));
+                    var (a, b) = (In(around), In(t));
+                    double got = Loc.Rtl ? b.Left - a.Left : a.Right - b.Right;
+                    if (!Near(got, want, 0.1)) swPlace.Add($"{where} {Loc.Lang} {got:0.0}");
+                }
+                void SwLabel(Toggle t)
+                {
+                    var label = ((Panel)t.Parent).Children.OfType<TextBlock>().First();
+                    double free = label.ActualWidth - Ui.Wanted(new TextBlock { Text = label.Text, FontFamily = label.FontFamily, FontSize = label.FontSize, FontWeight = label.FontWeight, Language = label.Language }).Width;
+                    var (l, s) = (label.TransformToAncestor(_root).TransformBounds(new Rect(label.RenderSize)), t.TransformToAncestor(_root).TransformBounds(new Rect(t.RenderSize)));
+                    swLeast = Math.Min(swLeast, free);
+                    l.Inflate(-0.5, 0);   // the place of the label may touch the switch, not lie under it
+                    if (free < -0.5 || label.Text == "" || l.IntersectsWith(s)) swCut.Add($"{Loc.Lang} «{label.Text}» {free:0.0}");
+                }
+                foreach (bool atLeft in new[] { false, true })
+                    foreach (var l in Loc.Languages)
+                    {
+                        _settings.LeftEdge = atLeft; Placement(); SetLanguage(l.code); Run();
+                        bool swFirst = !atLeft && l.code == "ru";
+                        OpenPanel(Big.Settings); Run(200); UpdateLayout();
+                        foreach (var page in new FrameworkElement[] { _rootPage, _buttonsPage, _playerPage, _placePage, _alertsPage })
+                        {
+                            if (page != _rootPage) { PushPage(page, "Настройки", "Settings", false); Run(5); UpdateLayout(); }
+                            foreach (var t in Below(page).OfType<Toggle>().Where(t => t.IsVisible).ToList())
+                            {
+                                DependencyObject swUp = t; while (!(swUp is Border { Background: var swBack } && swBack == Theme.Cell)) swUp = VisualTreeHelper.GetParent(swUp);
+                                SwPlace(t, (FrameworkElement)swUp, 16, "settings"); SwLabel(t);
+                                if (swFirst) SwShape(t, false);
+                            }
+                            if (page == _alertsPage && swFirst) await SwPress(Below(page).OfType<Toggle>().First());
+                            if (page != _rootPage) PopPage(false);
+                        }
+                        OpenPanel(Big.None); Run();
+                        SetHovered(_items.First(i => i.App.PinKey == "chrome.exe" && !i.Removing)); _menuOpen = true; Run(); UpdateLayout();
+                        foreach (var t in new[] { _hcPinSwitch, _hcHeardSwitch })
+                        {
+                            SwPlace(t, _hcMenu, MenuPadX, "menu"); SwLabel(t);
+                            if (swFirst) SwShape(t, true);
+                        }
+                        if (swFirst)
+                        {
+                            var loose = new Toggle(false, small: true) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };   // the menu sets its own ones back to the state of the app
+                            _root.Children.Add(loose); UpdateLayout(); await SwPress(loose); _root.Children.Remove(loose);
+                        }
+                        _menuOpen = false; SetHovered(null); Run();
+                        // the card of the VPN has the small one too
+                        double favourites = CardW - CardPadL - CardPadR - _favorites.Width - Gap - Ui.Wanted(Ui.Styled(Loc.S("Только избранные", "Favorites only"), Ui.Style.Body, Theme.Text)).Width;
+                        if (favourites < 0) swCut.Add($"{Loc.Lang} VPN {favourites:0.0}");
+                    }
+                _settings.LeftEdge = swEdge; Placement(); SetLanguage(swLang); Run(); UpdateLayout();
+                Check($"switches: 52x24 with a knob of 32x20 in the settings ({swBig}), 40x18 with one of 22x14 in the menu ({swSmall}), flat and round, 2 around the knob on and off " + string.Join(", ", swShape.Take(4)), swShape.Count == 0 && swBig == 13 && swSmall == 2);
+                Check("switches: a pressed knob stretches to the middle and never leaves its track " + string.Join(", ", swPressed), swPressed.Count == 0);
+                Check("switches: 16 from the edge of the frame in the settings, in line with the slider in the menu, at both edges in every language " + string.Join(", ", swPlace.Take(6)), swPlace.Count == 0);
+                Check($"switches: no label is cut in any language (least room {swLeast:0.0}) " + string.Join(", ", swCut.Distinct()), swCut.Count == 0);
+            }
+
             // two windows of one app
             _testStreams = new List<AudioStream> { new AudioStream { Pid = 1, Title = "Radio" }, new AudioStream { Pid = 2, Title = "Podcast" } };
             SetHovered(null); Run(); SetHovered(_items.First(i => i.App.PinKey == "chrome.exe" && !i.Removing)); Run();
@@ -3123,8 +3823,9 @@ namespace EdgeMixer
             OpenPanel(Big.Settings); PushPage(_keysPage, "Горячие клавиши", "Keyboard shortcuts", false);
             _hotkeyFailed.Add(1); foreach (var p in _hotkeyRows) p(); Run();
             var keyRows = Parts<ABorder>(_keysPage).Where(r => Access.Of(r)?.Name != null).Select(r => Access.Of(r).Name()).ToList();
-            Check("taken keys are named, not only coloured", keyRows.Count(n => n.Contains("занято")) == 1 && keyRows[1].Contains("занято"));
+            Check("taken keys are named, not only coloured", keyRows.Count(n => n.Contains("Занято другой программой")) == 1 && keyRows[1] == "Микрофон, Win + Alt + N, Занято другой программой");
             _hotkeyFailed.Clear(); foreach (var p in _hotkeyRows) p(); PopPage(); OpenPanel(Big.None); Run();
+            KeycapChecks(Check, frames => Run(frames));
 
             // the cover comes after the title, or slowly
             {
@@ -3145,6 +3846,24 @@ namespace EdgeMixer
                 Check("a slow cover is asked for again", missed && await service.CoverOf(slow, await Given(png), service.CoverStale) != null);
             }
 
+            // the colours the owner chose for the dark theme on 2026-12-25; the others keep theirs
+            static string Frames() => string.Join(" ", new[] { Theme.Cell, Theme.DeviceCell, Theme.CellHover, Theme.Chip, Theme.CellPress }.Select(b => b.Color.ToString()));
+            Theme.Apply(0); string darkFrames = Frames(); Theme.Apply(2); string lightFrames = Frames(); Theme.Apply(3); string glassFrames = Frames();
+            Check("dark theme: frames #1A1A1A, lit #242424, pressed #292929 " + darkFrames, darkFrames == "#FF1A1A1A #FF1A1A1A #FF242424 #FF242424 #FF292929");
+            Check("light theme: the colours stay, a press adds none " + lightFrames, lightFrames == "#FFF2F2F5 #FFF2F2F5 #FFE9E9EE #FFF0F0F3 #FFE9E9EE");
+            Check("glass: the colours stay, a press adds none " + glassFrames, glassFrames == "#33000000 #17FFFFFF #1AFFFFFF #29FFFFFF #1AFFFFFF");
+
+            // on the card and on the gradient a row that is lit lets what is under it show through; softer than the lit row of a frame
+            var veils = new[] { 0, 2, 3 }.Select(look => { Theme.Apply(look); return $"{Theme.Veil.Color} {Theme.VeilPress.Color}"; }).ToList();
+            Theme.Apply(0); var veilOnCard = Ui.Mix(Theme.Bg.Color, Colors.White, Theme.Veil.Color.A / 255.0);
+            Check($"rows on the card light up see-through: {string.Join("; ", veils)}, on the dark card {veilOnCard}", veils.SequenceEqual(new[] { "#0DFFFFFF #14FFFFFF", "#0A000000 #0A000000", "#0DFFFFFF #0DFFFFFF" })
+                  && veilOnCard.R > Theme.Bg.Color.R + 8 && veilOnCard.R < Theme.CellHover.Color.R);
+
+            var valueColors = new[] { 0, 2, 3 }.Select(look => { Theme.Apply(look); return $"{Theme.Value.Color} {Theme.Text2.Color} {Theme.Text.Color}"; }).ToList();
+            Theme.Apply(0); var valueSeen = Theme.Value.Color; double valueReads = Theme.Contrast(valueSeen, Theme.Cell.Color);
+            Check($"values are a little stronger in the dark theme only: {valueSeen}, {valueReads:0.0} ({string.Join("; ", valueColors)})", valueSeen == Color.FromRgb(0xAC, 0xAC, 0xAC) && valueReads >= 7.6
+                  && valueColors.SequenceEqual(new[] { "#FFACACAC #99EBEBF5 #FFFFFFFF", "#C73C3C43 #C73C3C43 #FF000000", "#E6FFFFFF #E6FFFFFF #FFFFFFFF" }));
+
             // the pale parts of the light theme
             Theme.Apply(2);
             Check($"light theme: switches that are off and slider lines stand out ({Theme.Contrast(Theme.ToggleOff.Color, Theme.Cell.Color):0.00} {Theme.Contrast(Theme.Rail.Color, Theme.Bg.Color):0.00})",
@@ -3162,7 +3881,9 @@ namespace EdgeMixer
                 Theme.Scheme = () => (Rgb(sBg), Rgb(sText), Rgb(sHigh), Rgb(sOnHigh), Rgb(sGrey));
                 FollowWindows(); Run(5);
                 double On(Color a, Color b) => Theme.Contrast(a, b);
-                Check("high contrast, " + scheme, Theme.HighContrast && Theme.Body.Color == Rgb(sBg) && Theme.Text.Color == Rgb(sText)
+                Color marked = Theme.Contrast(Rgb(sHigh), Rgb(sBg)) < 3 ? Rgb(sText) : Rgb(sHigh);
+                Check($"high contrast, {scheme}: the switches follow the scheme, not the greys of the themes", Theme.ToggleOn.Color == marked && Theme.Accent.Color == marked && Theme.ToggleOff.Color == Theme.Track.Color && Theme.ToggleKnob == Rgb(sText));
+                Check("high contrast, " + scheme, Theme.HighContrast && Theme.Value.Color == Theme.Text2.Color && Theme.CellPress.Color == Theme.CellHover.Color && Theme.CellHover.Color == Ui.Mix(Rgb(sBg), Rgb(sText), 0.18) && Theme.Pressed(Theme.Chip) == Theme.Chip && Theme.Body.Color == Rgb(sBg) && Theme.Text.Color == Rgb(sText)
                       && new[] { Theme.Bg, Theme.Cell, Theme.CellHover, Theme.Chip, Theme.ChipHover }.All(b => On(Theme.Text.Color, b.Color) >= 4.5)
                       && On(Theme.Rail.Color, Theme.Cell.Color) >= 3 && On(Theme.ToggleOff.Color, Theme.Cell.Color) >= 3 && On(Theme.Visible(Colors.Yellow), Theme.Cell.Color) >= 3
                       && On(Theme.OnKnob, Theme.Knob.Color) >= 4.5 && On(Theme.ToggleKnobOn, Theme.ToggleOn.Color) >= 3 && On(Theme.Focus.Color, Theme.Bg.Color) >= 3);
@@ -3291,14 +4012,26 @@ namespace EdgeMixer
                 PollAt(Vpn()); Run(300); UpdateLayout();
                 Check("the row of INCY tells its server and the list is folded", _serverNow.Text == "Турция" && !_serverFold.IsVisible && Near(_cardBottom.Value - _cardTop.Value, VpnClosedH, 0.2));
                 double shut = VpnClosedH;
+                double headAt = _cardTop.Value;
                 Click(Center(_vpnRows[0].row)); UpdateLayout();
-                Check("a click rolls out the favourites with their delay", _serversOpen && _serverRows.Count == 7 && _serverRows.All(r => r.server.Favorite) && _serverRows[0].ms.Text == "40 мс" && _serverRows[2].ms.Text == "—" && orders.Count == 0 && Near(VpnH, shut + 1 + VpnRowH + 7 * VpnServerH));
+                Check($"it opens downwards: the card above it stays where it was, what does not fit is scrolled to ({_cardTop.Value:0.0} {headAt:0.0}, {ServersH / VpnServerH:0.0} of {_serverRows.Count})", Near(_cardTop.Value, headAt, 0.2) && _cardBottom.Value <= WinH - 9.9 && ServersH < 7 * VpnServerH && Near(_serverScroll.ScrollableHeight, 7 * VpnServerH - _serverScroll.ActualHeight, 0.6) && _serverScroll.OpacityMask != null);
+                Click(Center(_vpnRows[0].row)); UpdateLayout(); Check("folded again it has not moved", Near(_cardTop.Value, headAt, 0.2) && Near(_cardBottom.Value - _cardTop.Value, VpnClosedH, 0.2));
+                // with room for all of them under the card
+                Show(forty.Where(v => v.Favorite).Take(2).ToList(), "0"); Click(Center(_vpnRows[0].row)); UpdateLayout();
+                Check($"a short list is seen whole ({_cardTop.Value:0.0} {headAt:0.0}, {_serverRows.Count} rows, {ServersH:0} high, {_serverScroll.ScrollableHeight:0.0} hidden)", _serverRows.Count == 2 && Near(_cardTop.Value, headAt, 0.2) && _serverScroll.ScrollableHeight < 0.6 && _serverScroll.OpacityMask == null);
+                Click(Center(_vpnRows[0].row)); Show(forty, "0"); Click(Center(_vpnRows[0].row)); UpdateLayout();
+                Check("a click rolls out the favourites with their delay", _serversOpen && _serverRows.Count == 7 && _serverRows.All(r => r.server.Favorite) && _serverRows[0].ms.Text == "40 мс" && _serverRows[2].ms.Text == "—" && orders.Count == 0 && Near(VpnH, shut + 1 + VpnRowH + ServersH) && ServersH >= 1.5 * VpnServerH);
                 var lineOf = Parts<TextBlock>(_serverRows[0].row).First(); var nextOf = Parts<TextBlock>(_serverRows[1].row).First();
                 double cardLeft = Edge - _colW.Value - _cardW.Value, cardRight = Edge - _colW.Value;
                 var msAt = _serverRows[0].ms.TranslatePoint(new Point(_serverRows[0].ms.ActualWidth, 0), _root).X; var last = Parts<TextBlock>(_vpnRows[1].row).First();
                 double[] space = { lineOf.TranslatePoint(new Point(), _root).X - cardLeft, cardRight - msAt, _cardBottom.Value - Baseline(last), Caps(nextOf) - Baseline(lineOf) };
-                Check("24 at the left and under the list, 14 at the right, 25 between the servers: " + string.Join(", ", space.Select(g => g.ToString("0.0"))), Near(space[0], 24, 0.6) && Near(space[1], G, 0.6) && Near(space[2], 24, 0.6) && Near(space[3], 25, 0.8));
-                Check("the server in use has a check, the others have none", Parts<VectorIcon>(_serverRows[0].row).Count() == 1 && _serverRows.Skip(1).All(r => !Parts<VectorIcon>(r.row).Any()) && _serverScroll.OpacityMask == null);
+                Check("24 at the left and under the list, 14 at the right, 25 between the servers: " + string.Join(", ", space.Select(g => g.ToString("0.0"))), Near(space[0], 24, 0.6) && Near(space[1], G, 0.6) && Near(space[2], 24, 0.6) && Near(space[3], 25 + _serverMore, 0.8));
+                Check("the server in use has a check, the others have none", Parts<VectorIcon>(_serverRows[0].row).Count() == 1 && _serverRows.Skip(1).All(r => !Parts<VectorIcon>(r.row).Any()));
+                Check("and the server in use", _serverNow.Foreground == Theme.Value && _serverChev.Brush == Theme.Text);
+                var serverTurn = SeenIn(_serverChev, _vpnRows[0].row);
+                Check($"its chevron is 10 by 6 ({serverTurn.Width:0.0}x{serverTurn.Height:0.0})", Near(serverTurn.Width, 10, 0.15) && Near(serverTurn.Height, 6, 0.15));
+                string serverFaults = PressFaults(_serverRows[1].row, (Border)_serverRows[1].row.Parent, Theme.CellHover) + PressFaults(_vpnRows[1].row, (Border)_vpnRows[1].row.Parent, Theme.CellHover);
+                Check("the servers and the programs show a press " + serverFaults, serverFaults == "");
                 Check("a hand is over the servers and the switch", Hand(Center(_serverRows[1].row)) && Hand(Center(_favorites)));
                 foreach (double height in new[] { LeastH, 700, 1000 })
                 {
@@ -3307,7 +4040,7 @@ namespace EdgeMixer
                     {
                         if (_settings.VpnFavorites != only) { Click(Center(_favorites)); Run(300); UpdateLayout(); }
                         bool fits = _cardTop.Value >= 9.9 && _cardBottom.Value <= WinH - 9.9 && Near(_cardBottom.Value - _cardTop.Value, VpnH, 0.2) && new[] { _cardTop.Value - (_colCY.Value - _colH.Value / 2), ColBottom() - _cardBottom.Value }.All(g => g < 0.2 || g > LiquidShape.Merge - 0.2);
-                        Check($"height {height}, {(only ? "favourites" : "all")}: {_serverRows.Count} servers, {ServersH / VpnServerH} seen, the card fits", fits && _serverRows.Count == (only ? 7 : 40) && Near(_serverScroll.ActualHeight, ServersH, 0.2) && ServersH >= 1.5 * VpnServerH);
+                        Check($"height {height}, {(only ? "favourites" : "all")}: {_serverRows.Count} servers, {ServersH / VpnServerH} seen, the card fits", fits && _serverRows.Count == (only ? 7 : 40) && Near(_serverScroll.ActualHeight, ServersH, 0.6) && ServersH >= 1.5 * VpnServerH);
                     }
                     Scroll(Center(_serverScroll), -24000); Run(100); UpdateLayout();
                     Check($"height {height}: the wheel goes to the last server", Near(_serverScroll.VerticalOffset, _serverScroll.ScrollableHeight, 0.5) && _serverScroll.ScrollableHeight > 100 && _serverScroll.OpacityMask != null);
@@ -3383,6 +4116,8 @@ namespace EdgeMixer
             var tune = _audio.AllApps.First(IsApp); tune.LastSound = DateTime.Now;
             ShowPlayer(new Track { Source = "x", Title = "Song", Artist = "A", Playing = true }, tune); SyncItems(); Run(300);
             bool played = _merged == tune;
+            string songFaults = PressFaults(_playerCard.SongArea.Button, _playerCard.SongArea.Lit, Theme.Veil, () => Theme.Veil);
+            Check("the name of the song shows a press " + songFaults, songFaults == "");
             ShowPlayer(null, null); Run(300); SyncItems(); Run(300);
             bool alone2 = _merged == null && _playerCard.Button.IsVisible; double withIt = ColumnHeight(3), lowEnd = ColBottom();
             _settings.ShowPlayer = false; SyncItems(); Run(300);
@@ -3404,6 +4139,7 @@ namespace EdgeMixer
             Collapse(); Run(300);
             MicrophoneChecks(Check);
             HidBatteryChecks(Check);
+            HandleChecks(Check);
             await MicrophoneChoiceChecks(Check, Run, Click);
             await UpdateServiceChecks(Check);
             await UpdateWindowChecks(Check, Run, Click);
