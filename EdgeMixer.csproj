@@ -16,7 +16,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>src\App\app.manifest</ApplicationManifest>
     <ApplicationIcon>src\App\app.ico</ApplicationIcon>
-    <Version>0.1.9.2</Version>
+    <Version>0.1.9.3</Version>
     <Product>Hubby</Product>
     <!-- the name in Task Manager and in the list of startup apps -->
     <AssemblyTitle>Hubby</AssemblyTitle>
