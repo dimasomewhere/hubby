@@ -272,7 +272,7 @@ namespace EdgeMixer
                 _settings.LeftEdge = left; Placement(); if (look == Theme.Contrasty) FollowWindows(); else SetTheme(look);
                 SetLanguage(tongue); await Task.Delay(300);
                 OpenPanel(Big.Settings); await shot("settings-" + at, 800);
-                PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown"); await shot("buttons-" + at, 700); PopPage();
+                OpenSection(_buttonsPage); await shot("buttons-" + at, 700); OpenSection(_playerPage, false);
                 OpenPanel(Big.Devices); await shot("devices-" + at, 1200); OpenPanel(Big.None); await Task.Delay(400);
                 SetHovered(ItemOf(plain)); _menuOpen = true; Wake(); await shot("menu-" + at, 800);
                 ToggleRoutes(); await shot("routes-" + at, 600); ToggleRoutes(); _menuOpen = false; SetHovered(null); await Task.Delay(300);
@@ -301,9 +301,9 @@ namespace EdgeMixer
                 string at = $"{look}-{(left ? "left" : "right")}";
                 SetTheme(look); _settings.LeftEdge = left; Placement();
                 OpenPanel(Big.Settings); await Task.Delay(1000);
-                await Both(LogicalRows(_rootPage).First(b => b.IsVisible), "settings-" + at);
-                PushPage(_themePage, "Тема", "Theme", false); await Task.Delay(300); await Both(ChoiceRows(_themePage)[2], "theme-" + at); PopPage(false);
-                PushPage(_keysPage, "Горячие клавиши", "Keyboard shortcuts", false); await Task.Delay(300); await Both(LogicalRows(_keysPage).ElementAt(1), "keys-" + at); PopPage(false);
+                await Both(_sections[2].Row, "settings-" + at);
+                OpenSection(_themePage, false); await Task.Delay(300); await Both(ChoiceRows(_themePage)[2], "theme-" + at);
+                OpenSection(_keysPage, false); await Task.Delay(300); await Both(LogicalRows(_keysPage).ElementAt(1), "keys-" + at);
                 OpenPanel(Big.None); await Task.Delay(600);
                 SetHovered(_items[0]); await Task.Delay(600); ToggleDeviceList(); await Task.Delay(600); await Both(_outputNames[1].row, "outputs-" + at); ToggleDeviceList();
                 var plain = _audio.AllApps.First(a => a.PinKey == "chrome.exe");
@@ -393,11 +393,7 @@ namespace EdgeMixer
                 string at = $"{look}-{tongue}-{(left ? "left" : "right")}";
                 _settings.LeftEdge = left; Placement(); SetLanguage(tongue); await Task.Delay(300);
                 OpenPanel(Big.Settings); await shot("settings-" + at, 900);
-                foreach (var (page, nm, ru, en) in new[] { (_buttonsPage, "buttons", "Отображение кнопок", "Buttons shown"), (_playerPage, "player", "Плеер", "Player"), (_placePage, "place", "Расположение", "Position"), (_alertsPage, "alerts", "Уведомления", "Notifications") })
-                {
-                    if (page == _placePage) FillMonitors();
-                    PushPage(page, ru, en, false); await shot($"{nm}-{at}", 500); PopPage(false);
-                }
+                foreach (var (page, nm) in new[] { (_buttonsPage, "buttons"), (_playerPage, "player"), (_placePage, "place"), (_alertsPage, "alerts") }) { OpenSection(page, false); await shot($"{nm}-{at}", 500); }
                 OpenPanel(Big.None); await Task.Delay(500);
                 _settings.Pinned.Add(plain.PinKey); SetHovered(ItemOf(plain)); _menuOpen = true; Wake(); await shot("menu-" + at, 900);
                 _menuOpen = false; _settings.Pinned.Remove(plain.PinKey); SetHovered(null); await Task.Delay(400);
@@ -430,11 +426,11 @@ namespace EdgeMixer
                 }
                 SetHovered(null); await Task.Delay(400);
                 OpenPanel(Big.Settings); await shot("set-" + at, 800);
-                PushPage(_playerPage, "Плеер", "Player"); await shot("set-player-" + at, 700); PopPage(); await Task.Delay(400);
+                OpenSection(_playerPage); await shot("set-player-" + at, 700);
                 var clients = new[] { "INCY", "Happ" }.Select(n => new VpnClient { Id = n.ToLowerInvariant(), Name = n, Adapters = Array.Empty<string>() }).ToList();
                 _vpn.Tell(clients, null, DateTime.Now);
                 foreach (string many in ManyHidden) _settings.Hidden.Add(new HiddenApp { Key = many, Name = many });
-                ResetHidden(); PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown"); await shot("set-buttons-" + at, 700); _settings.Hidden.Clear(); ResetHidden(); PopPage(); OpenPanel(Big.None); await Task.Delay(400);
+                OpenSection(_buttonsPage); await shot("set-buttons-" + at, 700); _settings.Hidden.Clear(); ResetHidden(); OpenPanel(Big.None); await Task.Delay(400);
                 SetExtra(Extra.Vpn); await shot("vpn-off-" + at, 900);
                 _vpn.Tell(clients, clients[0], DateTime.Now); await shot("vpn-on-" + at, 900);
                 _vpn.TellServers(SampleServers(40), "0", false); SetHovered(null); await Task.Delay(400); SetExtra(Extra.Vpn); await shot("vpn-closed-" + at, 900);
@@ -613,6 +609,12 @@ namespace EdgeMixer
             if (System.IO.Path.GetFileName(dir) is "switches1" or "switches2" or "switches3") { await SwitchShots(Shot, dir[^1] - '1'); return; }
             if (System.IO.Path.GetFileName(dir) == "keys-test") { KeycapTest(dir); return; }
             if (System.IO.Path.GetFileName(dir) is "keys1" or "keys2" or "keys3") { await KeycapShots(Shot, dir[^1] - '1'); return; }
+            if (System.IO.Path.GetFileName(dir) is "ai-test" or "ai-real") { await AiTest(dir); return; }
+            if (System.IO.Path.GetFileName(dir) is "ai1" or "ai2" or "ai3") { await AiShots(Shot, dir[^1] - '1'); return; }
+            if (System.IO.Path.GetFileName(dir) is "ainews-test" or "ainews-pic") { await AiNewsTest(dir); return; }
+            if (System.IO.Path.GetFileName(dir) == "stay-pic") { await StayShots(dir); return; }
+            if (System.IO.Path.GetFileName(dir) == "stay-test") { await StayTest(dir); return; }
+            if (System.IO.Path.GetFileName(dir) == "sections-test") { await SectionsTest(dir); return; }
             if (System.IO.Path.GetFileName(dir) == "update-test") { await UpdateTest(dir); return; }
             if (System.IO.Path.GetFileName(dir) == "press") { await PressShots(Shot); return; }
             if (System.IO.Path.GetFileName(dir) is "update1" or "update2" or "update3" or "update4") { await UpdateShots(Shot, dir[^1] - '1'); return; }
@@ -651,7 +653,7 @@ namespace EdgeMixer
                     SetTheme(look); OpenPanel(Big.Settings); await Shot("0-edge-settings-" + look, 800);
                     if (look != 3) { OpenPanel(Big.None); await Task.Delay(400); continue; }
                     foreach (var (page, nm) in new[] { (_buttonsPage, "buttons"), (_alertsPage, "alerts"), (_placePage, "place"), (_playerPage, "player"), (_keysPage, "keys") })
-                    { if (page == _placePage) FillMonitors(); PushPage(page, "Заголовок", "Page title"); await Shot("0-edge-" + nm, 800); while (_opened.Count > 0) PopPage(); await Task.Delay(500); }
+                    { OpenSection(page); await Shot("0-edge-" + nm, 800); }
                     OpenPanel(Big.None); await Task.Delay(400);
                 }
                 SetTheme(3); OpenPanel(Big.Mixer); await Task.Delay(900);
@@ -1010,8 +1012,7 @@ namespace EdgeMixer
                 foreach (var r in _resync) r();
                 OpenSettings(true);
                 await Shot("13-settings" + t, 1200);
-                ResetHidden();
-                PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown");
+                OpenSection(_buttonsPage);
                 await Shot("16-hidden" + t, 1200);
                 PointAt(_hiddenRows[1].Root, true);
                 await Shot("16a-row-lit" + t, 400);
@@ -1029,14 +1030,13 @@ namespace EdgeMixer
                 await Shot("16e-scrolled" + t, 700);
                 ScrollHidden(99);
                 await Shot("16f-end" + t, 700);
-                _settings.Hidden.Clear(); ResetHidden(); PopPage(false);
-                PushPage(_themePage, "Тема", "Theme");
+                _settings.Hidden.Clear(); ResetHidden();
+                OpenSection(_themePage);
                 await Shot("17-theme" + t, 700);
                 PointAt(ChoiceRows(_themePage)[2], true);
                 await Shot("17a-row-lit" + t, 100);
                 PointAt(ChoiceRows(_themePage)[2], false);
-                PopPage(false);
-                PushPage(_keysPage, "Горячие клавиши", "Keyboard shortcuts");
+                OpenSection(_keysPage);
                 await Shot("18-keys" + t, 700);
                 StartRecording(2);
                 await Shot("18a-keys-recording" + t, 200);
@@ -1072,7 +1072,7 @@ namespace EdgeMixer
                 SetLanguage(l.code);
                 OpenSettings(true);
                 await Shot("60-settings-" + l.code, 1200);
-                PushPage(_langPage, "Язык", "Language", false);
+                OpenSection(_langPage, false); OpenLanguages(true, false);
                 await Shot("61-languages-" + l.code, 500);
                 OpenSettings(false);
                 OpenPanel(Big.Mixer);
@@ -1088,7 +1088,7 @@ namespace EdgeMixer
                 ToggleHidden();
                 await Shot("65-hidden-" + l.code, 1000);
                 foreach (string many in ManyHidden) _settings.Hidden.Add(new HiddenApp { Key = many, Name = many });
-                OpenSettings(true); ResetHidden(); PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown", false);
+                OpenSettings(true); OpenSection(_buttonsPage, false);
                 await Shot("65a-buttons-" + l.code, 1000);
                 _settings.Hidden.Clear(); ResetHidden();
                 await Shot("65b-buttons-none-" + l.code, 300);
@@ -1106,54 +1106,6 @@ namespace EdgeMixer
             await Shot("13-settings-english", 1200);
             Collapse();
             await Shot("99-collapsed", 1200);
-        }
-
-        /// <summary>--glass: the real window over a coloured backdrop of its own, captured from the screen, because
-        /// the blur is made by Windows and is missing in the snapshots. Only the backdrop and the panel are captured.</summary>
-        internal async void RunGlassShots(string dir)
-        {
-            System.IO.Directory.CreateDirectory(dir);
-            _audio.TestOutputs = SampleOutputs();
-            _audio.LoadSample(SampleApps);
-            // the hardest thing to read over: a white window full of black text
-            var page = new TextBlock
-            {
-                Text = string.Join(" ", Enumerable.Repeat("The quick brown fox jumps over the lazy dog. Съешь ещё этих мягких французских булок, да выпей чаю.", 60)),
-                Background = Brushes.White, Foreground = Brushes.Black, FontSize = 15, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(8),
-            };
-            var back = new Window
-            {
-                WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowActivated = false, ShowInTaskbar = false, Topmost = true,
-                Left = Left, Top = Top, Width = Width, Height = Height, Content = page,
-            };
-            back.Show();
-            KeepTopmost();
-            void Grab(string name)
-            {
-                var a = PointToScreen(new Point(0, 0));
-                var b = PointToScreen(new Point(ActualWidth, ActualHeight));
-                using var bmp = new System.Drawing.Bitmap((int)(b.X - a.X), (int)(b.Y - a.Y));
-                using (var g = System.Drawing.Graphics.FromImage(bmp)) g.CopyFromScreen((int)a.X, (int)a.Y, 0, 0, bmp.Size);
-                bmp.Save(System.IO.Path.Combine(dir, name + ".png"));
-            }
-            await Task.Delay(500); Grab("0-backdrop");
-            SetTheme(3);
-            await Task.Delay(500); Grab("1-handle");
-            Expand();
-            await Task.Delay(90); Grab("2-opening");
-            await Task.Delay(900);
-            SetHovered(_items[3]);   // the first app: after master, system sounds and the microphone
-            await Task.Delay(90); Grab("3-card-growing");
-            await Task.Delay(900); Grab("4-card");
-            _menuOpen = true; ToggleHidden();
-            await Task.Delay(900); Grab("4-hidden");
-            ToggleHidden();
-            OpenPanel(Big.Mixer);
-            await Task.Delay(100); Grab("5-mixer-growing");
-            await Task.Delay(1000); Grab("6-mixer");
-            OpenSettings(true);
-            await Task.Delay(1000); Grab("7-settings");
-            Application.Current.Shutdown();
         }
 
         void Snap(string dir, string name)
@@ -1637,15 +1589,18 @@ namespace EdgeMixer
             Check("the gear opens settings in its corner", _big == Big.Settings && Near(_cardW.Value, SettingsTotalW - Dim.ColW, 0.1) && Near(_cardBottom.Value, ColBottom(), 0.2));
             IEnumerable<T> Parts<T>(DependencyObject d) where T : DependencyObject => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(d)).Select(k => VisualTreeHelper.GetChild(d, k)).SelectMany(c => (c is T t ? new[] { t } : Array.Empty<T>()).Concat(Parts<T>(c)));
             _testH = 820; Placement(); Run(300); UpdateLayout();   // as high as a screen of 1080 at 125 %
-            Check($"the settings show their whole first page ({_rootScroll.ExtentHeight:0.#} in {_rootScroll.ViewportHeight:0.#}, {Loc.Lang})", _rootScroll.ScrollableHeight < 0.5);
+            Check($"the settings show their whole column ({_sideView.ExtentHeight:0.#} in {_sideView.ViewportHeight:0.#}, {Loc.Lang})", _sideView.ScrollableHeight < 0.5);
             _testH = 800; Placement(); Run(300); UpdateLayout();
-            Check("six groups of eleven rows, three of them switches, one explained below its cell, one with a heading", Parts<Toggle>(_root).Count(t => t.IsVisible && !_hcMenu.IsAncestorOf(t)) == 3 && ((StackPanel)_rootScroll.Content).Children.OfType<Border>().Count(b => b.Child is StackPanel) == 6 && ((StackPanel)_rootScroll.Content).Children.OfType<TextBlock>().Count() == 2 && Parts<ABorder>(_rootScroll).Count(b => b.IsVisible) == 8);
+            Point SectionAt(FrameworkElement page) => Center(_sections.First(s => s.Page == page).Row);
+            Check("eleven sections in the column, two of its groups have names, one section is open", Parts<ABorder>(_side).Count(b => b.IsVisible) == 11 && _sections.Count == 11 && _sideCaptions.Count == 2 && _sideCaptions.All(c => c.IsVisible) && _pages.Children.OfType<FrameworkElement>().Count(p => p.IsVisible) == 1);
             Point Row(string ru, string en) => Center(Parts<ABorder>(_pages).First(b => b.IsVisible && Access.Of(b).Name?.Invoke().StartsWith(Loc.S(ru, en)) == true));
-            var shownRow = Parts<ABorder>(_rootScroll).First(b => b.IsVisible && Access.Of(b).Name().StartsWith(Loc.S("Отображение кнопок", "Buttons shown")));
-            var firstLine = ((StackPanel)shownRow.Parent).Children[1];
-            PointAt(shownRow, true); bool lineGone = firstLine.Opacity == 0 && shownRow.CornerRadius.TopLeft == CellRadius && shownRow.CornerRadius.BottomLeft == 0;
+            Click(SectionAt(_aboutPage)); await Task.Delay(SectionMs); Run(); UpdateLayout();
+            var shownRow = Parts<ABorder>(_aboutPage).First(b => b.IsVisible && Access.Of(b).Name().StartsWith(Loc.S("Политика конфиденциальности", "Privacy policy")));
+            int webOpened = 0; var wasWeb = OpenWeb; OpenWeb = _ => webOpened++;
+            var lookRows = ((StackPanel)shownRow.Parent).Children; int lookAt = lookRows.IndexOf(shownRow); UIElement lookOver = lookRows[lookAt - 1], firstLine = lookRows[lookAt + 1];
+            PointAt(shownRow, true); bool lineGone = firstLine.Opacity == 0 && lookOver.Opacity == 0 && shownRow.CornerRadius.TopLeft == 0 && shownRow.CornerRadius.BottomLeft == 0;
             PointAt(shownRow, false);
-            Check("a lit row of a group hides the line below it", lineGone && firstLine.Opacity == 1);
+            Check("a lit row of a group hides the lines over and below it", lineGone && firstLine.Opacity == 1 && lookOver.Opacity == 1);
             {
                 string rowFaults = PressFaults(shownRow, shownRow, Theme.CellHover);
                 Check("a settings row is lit under the pointer, darker lit while pressed in the dark theme only " + rowFaults, rowFaults == "");
@@ -1654,11 +1609,11 @@ namespace EdgeMixer
                 at = new Point(-100, -100); shownRow.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.MouseMoveEvent });
                 string dragged = Shade(shownRow); bool linesBack = firstLine.Opacity == 1;
                 Button(Mouse.MouseUpEvent); string outside = Shade(shownRow); PointAt(shownRow, false);
-                Check($"a press dragged off a row lets it go dark and opens nothing ({heldRow} {dragged} {outside})", heldRow == "#FF292929" && dragged == "#00FFFFFF" && linesBack && outside == "#00FFFFFF" && _subPage == null);
+                Check($"a press dragged off a row lets it go dark and opens nothing ({heldRow} {dragged} {outside})", heldRow == "#FF292929" && dragged == "#00FFFFFF" && linesBack && outside == "#00FFFFFF" && webOpened == 0);
                 PointAt(shownRow, true); Down(Center(shownRow)); string pressedRow = Shade(shownRow); Up(at); string releasedRow = Shade(shownRow);
                 PointAt(shownRow, false); string leftRow = Shade(shownRow);
-                Check($"press, release and leave on a settings row ({pressedRow} {releasedRow} {leftRow})", pressedRow == "#FF292929" && releasedRow == "#FF242424" && leftRow == "#00FFFFFF" && _subPage != null);
-                await Task.Delay(NavMs + 150); Run(); PopPage(false); Theme.Apply(wasLook); Run(); UpdateLayout();
+                Check($"press, release and leave on a settings row ({pressedRow} {releasedRow} {leftRow})", pressedRow == "#FF292929" && releasedRow == "#FF242424" && leftRow == "#00FFFFFF" && webOpened == 1);
+                OpenWeb = wasWeb; Theme.Apply(wasLook); Run(); UpdateLayout();
                 var listRows = new[] { _themePage, _langPage, _keysPage, _alertsPage, _playerPage }.SelectMany(p => Inside(p).OfType<ABorder>()).Where(b => Access.Of(b)?.Press != null).ToList();
                 string listFaults = string.Join("; ", listRows.Select(b => PressFaults(b, b, Theme.CellHover)).Where(f => f != "").Take(3));
                 Check($"so are the {listRows.Count} rows of the theme, the languages, the keys, the player and the sample " + listFaults, listRows.Count >= 20 && listFaults == "");
@@ -1668,44 +1623,47 @@ namespace EdgeMixer
                 usable = true; PressLooks(deadRow, deadRow);
                 Check("a disabled row does not react to the pointer or a press, once it can be used it does", deadStill && deadSeen.Contains(Lighting.Hover) && deadSeen.Contains(Lighting.Pressed));
                 // the values and the chevrons of the rows
-                static VectorIcon ChevronIn(ABorder row) => ((Grid)row.Child).Children.OfType<VectorIcon>().Single();
+                static VectorIcon SignIn(ABorder row) => ((Grid)row.Child).Children.OfType<VectorIcon>().Single();
                 static TextBlock ValueIn(ABorder row) => ((Grid)row.Child).Children.OfType<TextBlock>().Last();
                 var pageRows = ((StackPanel)shownRow.Parent).Children.OfType<ABorder>().ToList();
-                bool strong = pageRows.All(r => ChevronIn(r).Brush == Theme.Text && ChevronIn(r).Opacity == 1 && ValueIn(r).Foreground == Theme.Value);
-                PointAt(shownRow, true); strong &= ChevronIn(shownRow).Brush == Theme.Text; PointAt(shownRow, false);
-                Check("the rows of the settings have the color of values and chevrons as strong as their titles", pageRows.Count == 3 && strong);
+                bool strong = pageRows.All(r => SignIn(r).Brush == Theme.Text && SignIn(r).Opacity == 1 && ValueIn(r).Foreground == Theme.Value);
+                PointAt(shownRow, true); strong &= SignIn(shownRow).Brush == Theme.Text; PointAt(shownRow, false);
+                Check("the rows of the settings have the color of values and signs as strong as their titles", pageRows.Count == 3 && strong);
                 // frames: corners and the space between them
                 static bool Round(CornerRadius c, double top, double end) => c.TopLeft == top && c.TopRight == top && c.BottomLeft == end && c.BottomRight == end;
                 var cornerRows = new[] { _themePage, _keysPage, _placePage, _playerPage }.SelectMany(p => Inside(p).OfType<StackPanel>()).Select(p => p.Children.OfType<ABorder>().ToList()).Where(l => l.Count > 1).ToList();
                 bool corners = cornerRows.Count >= 4 && cornerRows.All(l => Round(l[0].CornerRadius, 14, 0) && Round(l[^1].CornerRadius, 0, 14) && l.All(b => Access.Of(b).Radius == 14));
-                var frameList = new[] { _rootPage }.Concat(_subPages).SelectMany(p => Inside(p).OfType<Border>()).Where(b => b.Background == Theme.Cell).ToList();
+                var frameList = _sections.Select(s => s.Page).SelectMany(p => Inside(p).OfType<Border>()).Where(b => b.Background == Theme.Cell).ToList();
                 Check($"the {frameList.Count} frames of the settings have corners of 14, their first and last rows and the focus too", corners && frameList.Count >= 12 && frameList.All(b => Round(b.CornerRadius, 14, 14)));
-                var looksWord = ((StackPanel)_rootScroll.Content).Children.OfType<TextBlock>().Single(t => t.Text == Loc.S("Внешний вид", "Appearance"));
+                List<TextBlock> TitlesOf(FrameworkElement page) => page is Border { Child: ScrollViewer { Content: StackPanel all } } ? all.Children.OfType<TextBlock>().Where(t => t.FontWeight == FontWeights.Medium).ToList() : new List<TextBlock>();
+                var blockWords = _sections.SelectMany(s => TitlesOf(s.Page)).ToList(); var papersWord = TitlesOf(_aboutPage).Single();
                 var wordOfRow = Parts<TextBlock>(shownRow).First();
-                Check("the titles of blocks: 15 Medium in the color of the text, in line with the words in the frames", new[] { looksWord, _hiddenCaption }.All(t => t.FontSize == 15 && t.FontWeight == FontWeights.Medium && t.LineHeight == 20 && t.Foreground == Theme.Text && t.FontFamily == Ui.Text && t.Margin.Left == CellPadX)
-                      && Near(looksWord.TranslatePoint(new Point(), _root).X, wordOfRow.TranslatePoint(new Point(), _root).X, 0.1));
+                Check("the titles of blocks: 15 Medium in the color of the text, in line with the words in the frames", blockWords.Count == 5 && blockWords.Contains(_hiddenCaption) && blockWords.All(t => t.FontSize == 15 && t.FontWeight == FontWeights.Medium && t.LineHeight == 20 && t.Foreground == Theme.Text && t.FontFamily == Ui.Text && t.Margin.Left == CellPadX)
+                      && Near(papersWord.TranslatePoint(new Point(), _root).X, wordOfRow.TranslatePoint(new Point(), _root).X, 0.1));
                 var gapFaults = new List<string>(); int directGaps = 0, afterWords = 0;
-                foreach (var pageOf in new[] { _rootPage, _placePage, _playerPage })
+                foreach (var pageOf in _sections.Select(s => s.Page).Where(p => p != _updatePage))
                 {
-                    if (pageOf != _rootPage) PushPage(pageOf, "Плеер", "Player", false);
+                    OpenSection(pageOf, false);
                     Run(); UpdateLayout();
-                    var parts = Inside(pageOf).OfType<FrameworkElement>().Where(e => e.IsVisible && (e is Border { Background: var fill } && fill == Theme.Cell || e is TextBlock { FontSize: Ui.FsFootnote } note && note.Margin.Top == FooterTop || e == looksWord))
+                    var titlesOf = TitlesOf(pageOf);
+                    var parts = Inside(pageOf).OfType<FrameworkElement>().Where(e => e.IsVisible && (e is Border { Background: var fill } && fill == Theme.Cell || e is TextBlock { FontSize: Ui.FsFootnote } note && note.Margin.Top == FooterTop || titlesOf.Contains(e)))
                         .Select(e => (e, top: e.TranslatePoint(new Point(), _root).Y)).OrderBy(x => x.top).ToList();
+                    if (!Near(parts[0].top, _cardTop.Value + Dim.PanelBody, 0.1)) gapFaults.Add($"{_at.En} begins at {parts[0].top - _cardTop.Value:0.0}");
                     foreach (var (upper, lower) in parts.Zip(parts.Skip(1)))
                     {
-                        if (lower.e is not Border) { if (lower.e == looksWord && !Near(lower.top - upper.top - upper.e.ActualHeight, 24, 0.1)) gapFaults.Add("over the title"); continue; }
                         double space = lower.top - upper.top - upper.e.ActualHeight; bool direct = upper.e is Border;
+                        if (titlesOf.Contains(lower.e)) { if (!Near(space, 24, 0.1)) gapFaults.Add($"{_at.En} over the title {space:0.0}"); continue; }
+                        if (lower.e is not Border) { if (direct && !Near(space, FooterTop, 0.1)) gapFaults.Add($"{_at.En} caption {space:0.0}"); continue; }
                         if (direct) directGaps++; else afterWords++;
-                        if (!Near(space, direct ? 8 : upper.e == looksWord ? 8 : FooterBottom + 16, 0.1)) gapFaults.Add($"{space:0.0}");
+                        if (!Near(space, direct ? 8 : titlesOf.Contains(upper.e) ? 8 : FooterBottom + 16, 0.1)) gapFaults.Add($"{_at.En} {space:0.0}");
                     }
-                    if (pageOf != _rootPage) PopPage(false);
                 }
                 Check($"frames that follow one another are 8 apart ({directGaps}), a caption is {FooterBottom + 16} from the next one ({afterWords}) " + string.Join(", ", gapFaults), gapFaults.Count == 0 && directGaps >= 5 && afterWords >= 2);
-                Check($"the settings are 773 high ({SettingsH})", SettingsH == 773);
+                Check($"the settings are 712 high and 680 wide ({SettingsH}, {SettingsTotalW})", SettingsH == 712 && SettingsTotalW == 680);
             }
-            Click(Row("Плеер", "Player")); await Task.Delay(NavMs + 150); Run();
-            Check("the player has a page: shown or not, itself or one of two browsers, a switch, three explanations", _subPage == _playerPage && Parts<Toggle>(_playerPage).Count() == 2 && Parts<ABorder>(_browserHost).Count() == 3
-                && ((ScrollViewer)((Border)_playerPage).Child).ScrollableHeight < 0.5);
+            Click(SectionAt(_playerPage)); await Task.Delay(SectionMs); Run();
+            Check("the player has a section: shown or not, itself or one of two browsers, a switch, three explanations", _page == _playerPage && Parts<Toggle>(_playerPage).Count() == 2 && Parts<ABorder>(_browserHost).Count() == 3
+                && ScrollOf(_playerPage).ScrollableHeight < 0.5);
             Click(Row("Microsoft Edge", "Microsoft Edge")); bool edgeGiven = _settings.PlayerApp == "msedge.exe"; Click(Row("Авто", "Auto"));
             Check("a click gives the player to a browser, another one takes it back", edgeGiven && _settings.PlayerApp == "");
             Toggle SwitchOf(FrameworkElement page, string ru, string en) => Inside(page).OfType<AGrid>().Where(g => g.Children.OfType<TextBlock>().Any(b => b.Text == Loc.S(ru, en))).SelectMany(g => g.Children.OfType<Toggle>()).Single();
@@ -1714,25 +1672,21 @@ namespace EdgeMixer
             bool hidAtFirst = inPlayer.IsOn && shows.IsOn && _settings.ShowPlayer;
             Check("the switch that shows the player is the first on its page", Center(inPlayer).Y < Center(Parts<ABorder>(_browserHost).First()).Y);
             Click(Center(inPlayer)); bool hidNow = !inPlayer.IsOn && !shows.IsOn && !_settings.ShowPlayer;
-            PopPage(false); PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown", false); Run(); UpdateLayout();
+            OpenSection(_buttonsPage, false); Run(); UpdateLayout();
             Click(Center(shows)); bool shownNow = inPlayer.IsOn && shows.IsOn && _settings.ShowPlayer;
             Check("hiding the player and showing its button are one setting", hidAtFirst && hidNow && shownNow);
-            PopPage(false); PushPage(_playerPage, "Плеер", "Player", false); Run(); UpdateLayout();
-            PopPage(false);
-            Click(Row("Уведомления", "Notifications")); await Task.Delay(NavMs + 150); Run();
-            Check("the notifications have a page: two switches and a sample", _subPage == _alertsPage && Parts<Toggle>(_alertsPage).Count() == 2 && Parts<ABorder>(_alertsPage).Count() == 1);
-            PopPage(false);
-            PushPage(_langPage, "Язык", "Language", false); Run(); UpdateLayout();
-            Check("all languages fit without scrolling", ((ScrollViewer)((Border)_langPage).Child).ScrollableHeight < 0.5);
-            PopPage(false); Run(); UpdateLayout();
-            Click(Row("Отображение кнопок", "Buttons shown")); await Task.Delay(NavMs + 150); Run();   // the page slides in real time
-            Check("the buttons have a page of their own, the hidden apps are on it", _subPage == _buttonsPage && _title.Text == Loc.S("Отображение кнопок", "Buttons shown") && !Parts<ABorder>(_buttonsPage).Any() && _hiddenCaption.Text == Loc.S("Скрытые приложения", "Hidden apps") && _hiddenRows.Select(r => r.App.Key).SequenceEqual(_settings.Hidden.Select(h => h.Key)) && _hiddenRows.All(r => r.Appear.Value == 1));
+            Click(SectionAt(_alertsPage)); await Task.Delay(SectionMs); Run();
+            Check("the notifications have a section: three switches and a sample", _page == _alertsPage && Parts<Toggle>(_alertsPage).Count() == 3 && Parts<ABorder>(_alertsPage).Count() == 1);
+            OpenSection(_langPage, false); OpenLanguages(true, false); Run(); UpdateLayout();
+            Check("all languages fit without scrolling", _langFold.ActualHeight == LanguagesH && ScrollOf(_langPage).ScrollableHeight < 0.5);
+            Click(SectionAt(_buttonsPage)); await Task.Delay(SectionMs); Run();   // the sections change in real time
+            Check("the buttons have a section of their own, the hidden apps are in it", _page == _buttonsPage && _title.Text == Loc.S("Панель", "Panel") && !Parts<ABorder>(_buttonsPage).Any(b => b.IsVisible) && _hiddenCaption.Text == Loc.S("Скрытые приложения", "Hidden apps") && _hiddenRows.Select(r => r.App.Key).SequenceEqual(_settings.Hidden.Select(h => h.Key)) && _hiddenRows.All(r => r.Appear.Value == 1));
             var switches = Parts<Toggle>(_root).Where(t => t.IsVisible && !_hcMenu.IsAncestorOf(t)).ToList();
             var view = new Rect(_buttonsPage.TranslatePoint(new Point(), _root), _buttonsPage.RenderSize);
             var seen = switches.Where(t => view.Contains(Center(t))).ToList();   // the list scrolls: the lower ones are out of sight
-            Check("settings: a hand over the switches, not over their rows", switches.Count == 5 && seen.Count == 5 && seen.All(t => Hand(Center(t)) && !Hand(new Point(Center(t).X - 60, Center(t).Y))));
+            Check("settings: a hand over the switches, not over their rows", switches.Count == 6 && seen.Count == 6 && seen.All(t => Hand(Center(t)) && !Hand(new Point(Center(t).X - 60, Center(t).Y))));
             {
-                double TopOf(FrameworkElement el) => el.TranslatePoint(new Point(), _root).Y; double overIt = TopOf(_hiddenCaption) - TopOf(_shownCell) - _shownCell.ActualHeight, underIt = TopOf(_hiddenCell) - TopOf(_hiddenCaption) - _hiddenCaption.ActualHeight;
+                double TopOf(FrameworkElement el) => el.TranslatePoint(new Point(), _root).Y; double overIt = TopOf(_hiddenCaption) - TopOf(_aroundHidden[2]) - _aroundHidden[2].ActualHeight, underIt = TopOf(_hiddenCell) - TopOf(_hiddenCaption) - _hiddenCaption.ActualHeight;
                 Check($"the title of a block: 24 under the frame above, 8 over its own ({overIt:0.0}, {underIt:0.0})", Near(overIt, 24, 0.1) && Near(underIt, 8, 0.1));
             }
             double settingsWas = PanelH;
@@ -1750,10 +1704,10 @@ namespace EdgeMixer
             Check("a hidden app is lit the same way, pressed too " + hiddenFaults, hiddenFaults == "" && Lines(0, 1, 1));
             double second = Center(_hiddenRows[1].Root).Y;
             Click(Center(_hiddenRows[1].Root));
-            Check("the rows close up behind a restored app", _settings.Hidden.Select(h => h.Key).SequenceEqual(new[] { app.PinKey, "c" }) && Near(Center(_hiddenRows[1].Root).Y, second, 0.6) && _subPage == _buttonsPage);
+            Check("the rows close up behind a restored app", _settings.Hidden.Select(h => h.Key).SequenceEqual(new[] { app.PinKey, "c" }) && Near(Center(_hiddenRows[1].Root).Y, second, 0.6) && _page == _buttonsPage);
             Click(Center(_hiddenRows[1].Root)); Click(Center(_hiddenRows[0].Root));
             UpdateLayout();
-            Check("without hidden apps the block stays and says so", _settings.Hidden.Count == 0 && _hiddenRows.Count == 0 && _subPage == _buttonsPage && _hiddenNone.IsVisible && _hiddenNone.Opacity == 1 && !_hiddenNote.IsVisible && Near(_hiddenCell.ActualHeight, CellRowH));
+            Check("without hidden apps the block stays and says so", _settings.Hidden.Count == 0 && _hiddenRows.Count == 0 && _page == _buttonsPage && _hiddenNone.IsVisible && _hiddenNone.Opacity == 1 && !_hiddenNote.IsVisible && Near(_hiddenCell.ActualHeight, CellRowH));
             var hiddenBad = new List<string>();
             void HideMany(int count)
             {
@@ -1768,11 +1722,11 @@ namespace EdgeMixer
                 HideMany(many);
                 double frameH = _hiddenCell.ActualHeight, needsH = many * HiddenRowH - 1;
                 bool allSeen = Near(frameH, needsH, 0.6), halfSeen = Near((frameH - CellRowH / 2) % HiddenRowH, 0, 0.6);
-                if (!(needsH <= HiddenRoom() ? allSeen : halfSeen) || PanelH != settingsWas || ((ScrollViewer)((Border)_buttonsPage).Child).ScrollableHeight > 0.5) hiddenBad.Add($"{many}: {frameH:0.0}");
+                if (!(needsH <= HiddenRoom() ? allSeen : halfSeen) || PanelH != settingsWas || ScrollOf(_buttonsPage).ScrollableHeight > 0.5) hiddenBad.Add($"{many}: {frameH:0.0}");
             }
             Check($"the hidden apps: all of them or half of the next one, the window stays {settingsWas:0} high " + string.Join(", ", hiddenBad), hiddenBad.Count == 0);
             int wholeRows = HiddenWhole;
-            Check($"{wholeRows} hidden apps and half of the next one in the window of {SettingsH}, no scrollbar", SettingsH == 773 && Near(_hiddenCell.ActualHeight, wholeRows * HiddenRowH + CellRowH / 2, 0.6) && _hiddenView.VerticalScrollBarVisibility == ScrollBarVisibility.Hidden
+            Check($"{wholeRows} hidden apps and half of the next one in the window of {SettingsH}, no scrollbar", SettingsH == 712 && Near(_hiddenCell.ActualHeight, wholeRows * HiddenRowH + CellRowH / 2, 0.6) && _hiddenView.VerticalScrollBarVisibility == ScrollBarVisibility.Hidden
                 && !Parts<System.Windows.Controls.Primitives.ScrollBar>(_buttonsPage).Any(b => b.IsVisible) && HiddenRoom() >= _hiddenCell.ActualHeight - 0.1 && wholeRows >= 3);
             Point overList = Center(_hiddenCell);
             Scroll(overList, -120); Run(); UpdateLayout();
@@ -1789,14 +1743,14 @@ namespace EdgeMixer
             _hiddenRows[1].Leave(); Frame(0.05); double slidOut = ((TranslateTransform)((Grid)_hiddenRows[1].Root.Children[2]).RenderTransform).X;
             Check($"a restored app slides out, no icon has a motion of its own ({slidOut:0})", slidOut > 48 && _hiddenRows.All(r => ((Grid)r.Root.Children[2]).Children[0].RenderTransform == Transform.Identity));
             Run(); HideMany(0);
-            Click(Center(_navBack));
-            Check("and one more step to the settings", _subPage == null && _title.Text == Loc.S("Настройки", "Settings") && _rootPage.IsHitTestVisible);
+            Click(SectionAt(_themePage)); await Task.Delay(SectionMs); Run();
+            Check("one click leads from there to any other section", _page == _themePage && _title.Text == Loc.S("Тема", "Theme") && _themePage.IsHitTestVisible && !_buttonsPage.IsVisible);
             Click(Foot(0));
             Check("settings close, the app is back", !PanelOpen && ItemOf(app) != null && _cardW.Value == 0);
             var oldQuiet = AppSettings.Parse("{\"Theme\":2,\"QuietStart\":true,\"KnownApps\":[\"a.exe\"],\"DiscordVoices\":true}", out string quietHurt);
             Check("a settings file with the former quiet start opens, the rest of it stays", quietHurt == null && oldQuiet.Theme == 2 && oldQuiet.DiscordVoices && oldQuiet.Unknown.Count == 2);
             var old = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("{\"Hidden\":[{\"Key\":\"x.exe\",\"Name\":\"X\"}],\"Theme\":2}");
-            PushPage(_themePage, "Тема", "Theme", false); _root.UpdateLayout();
+            OpenSection(_themePage, false); _root.UpdateLayout();
             var choices = ChoiceRows(_themePage);   // row, separator, row, separator, row
             bool Seps(double a, double b) => choices[1].Opacity == a && choices[3].Opacity == b;
             PointAt(choices[0], true); bool top = Seps(0, 1);
@@ -1806,7 +1760,7 @@ namespace EdgeMixer
             Check("theme: no separators beside the row under the pointer", top && mid && end && Seps(1, 1));
             SetTheme(3);
             Check("the glass theme is set and survives saving", Theme.Glass && System.Text.Json.JsonSerializer.Deserialize<AppSettings>(System.Text.Json.JsonSerializer.Serialize(_settings)).Theme == 3);
-            SetTheme(0); PopPage(false); Run();
+            SetTheme(0); Run();
             Check("a settings file from 0.1.0 is read", old.IsHidden("x.exe") && old.Hidden[0].Path == null && old.Theme == 2);
 
             // colours
@@ -1909,7 +1863,7 @@ namespace EdgeMixer
                 }
             }
             var vpns = new[] { "INCY", "Happ" }.Select(n => new VpnClient { Id = n.ToLowerInvariant(), Name = n }).ToList();
-            _vpn.Tell(vpns, null, DateTime.Now);
+            _vpn.Tell(vpns, null, DateTime.Now); await BringAi(AiPair());   // the rows they add are measured too
             List<string> offHeight = new List<string>(), tooLong = new List<string>();
             double pageMost = 0;
             var chevSeen = new List<string>(); int chevRows = 0; bool chevRight = true;
@@ -1919,25 +1873,23 @@ namespace EdgeMixer
                 foreach (string state in new[] { Loc.S("Подключено", "Connected") + ", INCY", Loc.S("Отключено", "Disconnected"), Loc.S("Подключается…", "Connecting…"), Loc.S("Отключается…", "Disconnecting…") })
                     if (Ui.Wanted(Ui.Styled(state, Ui.Style.Footnote, Theme.Text2)).Width > CardW - CardPadL - CardPadR - _vpnSwitch.Width - Gap) tight.Add(Loc.Lang + " «" + state + "»");
                 same &= form == (_cardTop.Value, _cardBottom.Value, _cardW.Value);
-                Fits((FrameworkElement)_rootScroll.Content, SettingsTotalW - PanelPadL - G);
-                double allRowsH = ((FrameworkElement)_rootScroll.Content).DesiredSize.Height;
-                foreach (var r in Inside(_rootPage).OfType<ABorder>().Where(b => b.Child is Grid g && g.Children.OfType<VectorIcon>().Any()))
+                foreach (var sect in _sections.Where(x => x.Page != _updatePage)) Fits((FrameworkElement)ScrollOf(sect.Page).Content, SectionW);
+                Fits((FrameworkElement)_sideView.Content, SideW);
+                double allRowsH = ((FrameworkElement)_sideView.Content).DesiredSize.Height;
+                if (Ui.Wanted(_sections[0].Word).Width > SideW - SideTileAt - SideTile - Gap - SideEnd - 2 * SideDot) tight.Add(Loc.Lang + " «" + _sections[0].Name + "» beside the dot");
+                foreach (var r in Inside(_aboutPage).OfType<ABorder>().Append(_langRow).Where(b => b.Child is Grid g && g.Children.OfType<VectorIcon>().Any()))
                 {
-                    var rowChev = ((Grid)r.Child).Children.OfType<VectorIcon>().Single();
+                    var rowChev = ((Grid)r.Child).Children.OfType<VectorIcon>().Last();
                     var c = SeenIn(rowChev, r);   // the row itself is mirrored in Arabic: its far edge is the right one in both
-                    double pointsTo = rowChev.TransformToAncestor(_root).Transform(new Point(8, 10)).X - rowChev.TransformToAncestor(_root).Transform(new Point(8, 6)).X;
+                    double pointsTo = rowChev.TransformToAncestor(_root).Transform(new Point(8, 6)).X - rowChev.TransformToAncestor(_root).Transform(new Point(4, 6)).X;
                     chevRows++;
                     chevSeen.Add($"{c.Width:0.0}x{c.Height:0.0} {r.ActualWidth - c.Right:0.0}");
-                    chevRight &= Near(c.Width, 6, 0.15) && Near(c.Height, 10, 0.15) && Near(r.ActualWidth - c.Right, CellPadX, 0.15) && Loc.Rtl == pointsTo < 0;
+                    chevRight &= (r == _langRow ? Near(c.Width, 10, 0.15) && Near(c.Height, 6, 0.15) : Near(c.Width, c.Height, 0.15) && c.Width is > 7 and < 11) && Near(r.ActualWidth - c.Right, CellPadX, 0.15) && (r == _langRow || Loc.Rtl == pointsTo < 0);
                 }
-                if (!Near(allRowsH, SettingsBodyH, 0.6)) offHeight.Add($"{Loc.Lang} {allRowsH:0.0}");
-                Fits((FrameworkElement)((ScrollViewer)((Border)_buttonsPage).Child).Content, SettingsTotalW - PanelPadL - G);
-                Fits((FrameworkElement)((ScrollViewer)((Border)_alertsPage).Child).Content, SettingsTotalW - PanelPadL - G);
-                Fits((FrameworkElement)((ScrollViewer)((Border)_playerPage).Child).Content, SettingsTotalW - PanelPadL - G);
-                foreach (var (inner, what) in new[] { (_playerPage, "player"), (_placePage, "place") })
+                if (allRowsH > SettingsH - Dim.PanelBody - Dim.CardEdge + 0.5) offHeight.Add($"{Loc.Lang} {allRowsH:0.0}");
+                foreach (var (inner, what) in _sections.Where(x => x.Page != _updatePage).Select(x => (x.Page, x.En)))
                 {
-                    var innerList = (FrameworkElement)((ScrollViewer)((Border)inner).Child).Content;
-                    Fits(innerList, SettingsTotalW - PanelPadL - G);
+                    var innerList = (FrameworkElement)ScrollOf(inner).Content;
                     pageMost = Math.Max(pageMost, innerList.DesiredSize.Height);
                     if (innerList.DesiredSize.Height > SettingsBodyH + 0.5) tooLong.Add($"{Loc.Lang} {what} {innerList.DesiredSize.Height:0.0}");
                 }
@@ -1946,17 +1898,17 @@ namespace EdgeMixer
                 Fits((FrameworkElement)_hcMenu.Child, MenuW);
                 foreach (var line in new[] { app, _audio.Mic, _audio.AllApps.First(a => a.IsSystem) }.SelectMany(a => HiddenNote(a).Split('\n'))) Fits(Ui.Styled(line, Ui.Style.Footnote, Theme.Text2), NameW);
             }
-            _vpn.Tell(new List<VpnClient>(), null, DateTime.Now);
+            _vpn.Tell(new List<VpnClient>(), null, DateTime.Now); await BringAi(new List<AiService>());
             Check("the panel keeps its shape in every language", same);
             Check($"the words in the menu keep clear of their switches ({snug:0.0})", snug >= 8);
-            Check($"the {chevRows} chevrons of the rows in all languages are 6 wide and 10 high, 16 from the edge of the frame, and point the other way in Arabic " + string.Join(", ", chevSeen.Distinct()), chevRight && chevRows == 7 * Loc.Languages.Length);
+            Check($"the {chevRows} signs at the end of the rows in all languages are 16 from the edge of the frame, the arrows point the other way in Arabic " + string.Join(", ", chevSeen.Distinct()), chevRight && chevRows == 6 * Loc.Languages.Length);
             Check("every text fits in every language " + string.Join(", ", tight), tight.Count == 0);
-            Check($"the settings are as high as their list in every language ({SettingsBodyH}) " + string.Join(", ", offHeight), offHeight.Count == 0);
-            Check($"the pages of the player and the place need no scrolling in any language ({pageMost:0.#} in {SettingsBodyH}) " + string.Join(", ", tooLong), tooLong.Count == 0);
+            Check($"the column of the settings fits its height in every language ({SettingsH}) " + string.Join(", ", offHeight), offHeight.Count == 0);
+            Check($"no section needs scrolling in any language ({pageMost:0.#} in {SettingsBodyH}) " + string.Join(", ", tooLong), tooLong.Count == 0);
             Check("every translation is there", Translations.All.Values.All(v => v.Length == Loc.Extra.Length && v.All(x => !string.IsNullOrWhiteSpace(x))));
             SetLanguage("ar"); Run(); UpdateLayout();
-            PushPage(_langPage, "Язык", "Language", false); Run(); UpdateLayout();
-            Check("Arabic is mirrored", _pages.FlowDirection == FlowDirection.RightToLeft && ChoiceRows(_langPage).Count == 2 * Loc.Languages.Length - 1);
+            OpenSection(_langPage, false); OpenLanguages(true, false); Run(); UpdateLayout();
+            Check("Arabic is mirrored", _pages.FlowDirection == FlowDirection.RightToLeft && LanguageRows.Count == Loc.Languages.Length);
             var keepBatteries = _testBatteries;
             _testBatteries = new List<BatteryDevice> { new BatteryDevice { Name = "a", Percent = 10 }, new BatteryDevice { Name = "b", Percent = 80 } };
             Run();
@@ -2022,9 +1974,8 @@ namespace EdgeMixer
             Check("first start speaks the language of Windows",
                 Of("de-AT") == "de" && Of("pt-PT") == "pt" && Of("zh-TW") == "zh" && Of("ru-RU") == "ru" && Of("ar-EG") == "ar"
                 && Of("ko-KR") == "en" && Of("uk-UA") == "en" && Loc.Known(new AppSettings().Language));
-            Click(Center((FrameworkElement)ChoiceRows(_langPage)[2 * Array.FindIndex(Loc.Languages, l => l.code == "ja")]));
-            Check("a click picks a language, it is saved", Loc.Lang == "ja" && _settings.Language == "ja" && _title.Text == "言語");
-            PopPage(false);
+            OpenSection(_langPage, false); OpenLanguages(true, false); Run(); UpdateLayout(); Click(Center(LanguageRows[Array.FindIndex(Loc.Languages, l => l.code == "ja")]));
+            Check("a click picks a language, it is saved", Loc.Lang == "ja" && _settings.Language == "ja" && _title.Text == "言語と起動");
             SetLanguage("ru"); Run();
             OpenPanel(Big.None); Run();
 
@@ -2214,9 +2165,11 @@ namespace EdgeMixer
                     Run(1); Run(400);   // from here the time is known
                     var artHeld = art.Recipe;
                     nowAt += 29; Run(5); bool artStays = art.Recipe == artHeld && !art.Flows;
-                    double artSample = 0, artJump = 0; Color artLast = art.At(0.2, 0.5).Color, artStart = artLast;
+                    double artSample = 0, artJump = 0;   // several places: at a single one two gradients may be alike by chance
+                    Color[] ArtLook() => new[] { 0.1, 0.3, 0.5, 0.7, 0.9 }.SelectMany(x => new[] { 0.2, 0.5, 0.8 }.Select(y => { var (c, a) = art.At(x, y); return Ui.Mix(Theme.Bg.Color, c, a); })).ToArray();
+                    Color[] artLast = ArtLook(), artStart = artLast;
                     nowAt += 1.1; Run(1); bool artFlows = art.Flows && art.Recipe.Move != artHeld.Move && !art.Recipe.SameColors(artHeld);
-                    for (int i = 0; i < 260; i++) { Run(1); var c = art.At(0.2, 0.5).Color; artJump = Math.Max(artJump, Gap(c, artLast)); artSample = Math.Max(artSample, Gap(c, artStart)); artLast = c; }
+                    for (int i = 0; i < 260; i++) { Run(1); var c = ArtLook(); artJump = Math.Max(artJump, c.Zip(artLast, (a, b) => Gap(a, b)).Max()); artSample = Math.Max(artSample, c.Zip(artStart, (a, b) => Gap(a, b)).Max()); artLast = c; }
                     Check($"gradient: after 30 seconds it flows into another one without a jump (at most {artJump:0} a frame, {artSample:0} in all)", artStays && artFlows && !art.Flows && artJump <= 6 && artSample > 20);
                     var artMet = new HashSet<GradientRecipe>(); bool artNever = true;
                     for (int i = 0; i < 200; i++) { var was2 = art.Recipe; nowAt += 31; art.Step(0, false, true); artNever &= art.Recipe.Move != was2.Move && !art.Recipe.SameColors(was2) && !art.Flows; artMet.Add(art.Recipe); }
@@ -2447,13 +2400,13 @@ namespace EdgeMixer
             // the shortcuts page
             bool wasOpen = _big == Big.Settings;
             OpenPanel(Big.Settings); Run();
-            PushPage(_keysPage, "Горячие клавиши", "Keyboard shortcuts", false); Run();
-            Check("the shortcuts page lists every action", _subPage == _keysPage && _keysPage.Visibility == Visibility.Visible && _hotkeyRows.Count == HotkeyActions.Length);
+            OpenSection(_keysPage, false); Run();
+            Check("the shortcuts page lists every action", _page == _keysPage && _keysPage.Visibility == Visibility.Visible && _hotkeyRows.Count == HotkeyActions.Length);
             StartRecording(1);
             Check("a click on a row waits for keys", _recording == 1);
-            PopPage(false);
+            OpenSection(_playerPage, false);
             Check("leaving the page stops waiting", _recording == -1);
-            PushPage(_keysPage, "Горячие клавиши", "Keyboard shortcuts", false); Run();
+            OpenSection(_keysPage, false); Run();
             StartRecording(1);
             Collapse(); Run();
             Check("the panel folding stops waiting for keys", _recording == -1);
@@ -2667,21 +2620,21 @@ namespace EdgeMixer
             Press(System.Windows.Input.Key.Escape);
             Check("Esc returns to the mixer button", !PanelOpen && _expanded && _focus == _mixBtn);
             TabTo(_gear); Press(System.Windows.Input.Key.Enter); Named("settings");
-            Check("the settings take the focus", _big == Big.Settings && _focus != null && _rootPage.IsAncestorOf(_focus));
-            Check("the first page has no way back for a screen reader", !_navBack.IsVisible);
+            var sideRows = _sections.Select(s => (FrameworkElement)s.Row).ToList();
+            Check("the settings take the focus, on the row of the open section", _big == Big.Settings && _focus == _at.Row && Say(_focus).EndsWith(", выбрано"));
+            foreach (var each in _sections) { OpenSection(each.Page, false); Run(2); UpdateLayout(); Named("section " + each.En); }
+            OpenSection(_playerPage, false); Run(2); UpdateLayout();
             var rows = Stops();
-            Check("every row of the settings is reached", rows.Count(e => Access.Of(e).On != null) == 3 && rows.Count == 12);
-            var themeRow = rows.First(e => Say(e).StartsWith("Тема"));
-            TabTo(themeRow); Press(System.Windows.Input.Key.Enter); Named("theme");
-            Check("a page opens with the focus on it", _subPage == _themePage && _themePage.IsAncestorOf(_focus) && _navBack.IsVisible && Stops().Any(e => Say(e).Contains("выбрано")));
-            Press(System.Windows.Input.Key.Escape);
-            Check("Esc returns to its row", _subPage == null && _focus == themeRow);
-            await Task.Delay(700); Run();   // the page slides back in real time, not in the frames stepped here
-            Check("the way back leaves with the page", _big == Big.Settings && !_navBack.IsVisible);
-            Press(System.Windows.Input.Key.Escape); Press(System.Windows.Input.Key.Escape);
-            Check("and then closes everything", !_expanded);
+            Check("every row of the column is reached, one of them says that it is open", rows.Take(11).SequenceEqual(sideRows) && sideRows.Count(e => Say(e).EndsWith(", выбрано")) == 1 && rows.Contains(_gear) && rows.Skip(11).Any(_playerPage.IsAncestorOf));
+            FocusOn(_at.Row); Press(System.Windows.Input.Key.Down); bool stepped = _focus == sideRows[2] && _page == _playerPage;
+            Press(System.Windows.Input.Key.Enter); Run(5);
+            Check("the arrows walk through the column, Enter opens a section and the focus stays", stepped && _page == _discordPage && _focus == sideRows[2] && Say(_focus) == "Discord, выбрано");
+            Press(System.Windows.Input.Key.Tab); bool intoSection = _discordPage.IsAncestorOf(_focus); Press(System.Windows.Input.Key.Tab, true);
+            Check("Tab leads from the column into the section in one step, Shift+Tab back to its row", intoSection && _focus == sideRows[2]);
+            Press(System.Windows.Input.Key.Escape); bool closedOnce = !PanelOpen; Press(System.Windows.Input.Key.Escape);
+            Check("Esc closes the settings, and then everything", closedOnce && !_expanded);
             Check("everything has a name and a role " + string.Join(", ", nameless), nameless.Count == 0);
-            var hiddenNow = new FrameworkElement[] { _gear, _navBack, _mixBtn, _batBtn, _hc }.Concat(_items.Select(i => (FrameworkElement)i.Root)).Count(e => e.IsVisible);
+            var hiddenNow = new FrameworkElement[] { _gear, _side, _mixBtn, _batBtn, _hc }.Concat(_items.Select(i => (FrameworkElement)i.Root)).Count(e => e.IsVisible);
             Check("nothing of the folded panel is left for a screen reader", hiddenNow == 0);
 
             // the log
@@ -2741,7 +2694,7 @@ namespace EdgeMixer
             _audio.TestOutputs = myOutputs;
 
             // the drop
-            int Panels() => new FrameworkElement[] { _gear, _navBack, _mixBtn, _batBtn, _playerCard.Button, _hc }.Concat(_items.Select(i => (FrameworkElement)i.Root)).Count(e => e.IsVisible);
+            int Panels() => new FrameworkElement[] { _gear, _side, _mixBtn, _batBtn, _playerCard.Button, _hc }.Concat(_items.Select(i => (FrameworkElement)i.Root)).Count(e => e.IsVisible);
             bool never = true;
             void Steps(int n) { for (int i = 0; i < n; i++) { Frame(1 / 60.0); never &= Panels() == 0; } }
             _said = null;
@@ -3112,8 +3065,8 @@ namespace EdgeMixer
                 PollAt(Foot(0)); Run();
                 Check(whose + ": gone once the pointer leaves the card", OwnRing() == null && !SwitchOn());
                 Click(Foot(0));
-                PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown", false); Run();
-                var itsSwitch = Parts<Toggle>(_root).Where(t => t.IsVisible && !_hcMenu.IsAncestorOf(t)).ElementAt(micTurn ? 2 : 1);
+                OpenSection(_buttonsPage, false); Run();
+                var itsSwitch = Parts<Toggle>(_root).Where(t => t.IsVisible && !_hcMenu.IsAncestorOf(t)).ElementAt(micTurn ? 3 : 2);
                 bool wasOff = !itsSwitch.IsOn;
                 Click(Center(itsSwitch));
                 bool nowOn = itsSwitch.IsOn && SwitchOn();
@@ -3136,7 +3089,7 @@ namespace EdgeMixer
                 PointAt(b.Button, false); Run();
                 Check("a button grows under the pointer and shrinks back: " + System.Windows.Automation.AutomationProperties.GetName(b.Button), small && big && Near(b.Scale, 1, 0.002));
             }
-            Check("those are the gear, back, devices, mixer, VPN and player", _grow.Length == 6);
+            Check("those are the gear, devices, mixer, limits, VPN and player", _grow.Length == 6);
 
             _testH = 800; Placement(); SyncItems(); Run(300);
             Check("no count while every app fits", _over.Count > 0 || !_count.IsVisible && _mixBase.Clip == null);
@@ -3255,8 +3208,8 @@ namespace EdgeMixer
                       && Theme.Charge.Color.G > 1.5 * Theme.Charge.Color.R);
                 if (theme == 3)
                 {
-                    // black glass over a white and a black window: the menu has no frame, the settings have one
-                    double Off(Color window, bool framed) { var glass = Ui.Mix(window, Colors.Black, GlassTint); return Theme.Contrast(swOff, framed ? Solid(glass, Theme.Cell.Color) : glass); }
+                    // the glass, plain and blurred, over a white and a black window: the menu has no frame, the settings have one
+                    double Off(Color window, bool framed) => new[] { false, true }.Min(blurs => { var glass = GlassOver(window, blurs); return Theme.Contrast(swOff, framed ? Solid(glass, Theme.Cell.Color) : glass); });
                     double menuWhite = Off(Colors.White, false), rowWhite = Off(Colors.White, true), menuBlack = Off(Colors.Black, false), rowBlack = Off(Colors.Black, true);
                     Check($"glass: a switch that is off is seen over any window (white: menu {menuWhite:0.00}, frame {rowWhite:0.00}; black: menu {menuBlack:0.00}, frame {rowBlack:0.00})", new[] { menuWhite, rowWhite, menuBlack, rowBlack }.Min() >= 1.5);
                 }
@@ -3534,7 +3487,7 @@ namespace EdgeMixer
 
             // the left edge
             Point Seen(FrameworkElement el) => el.TranslatePoint(new Point(el.ActualWidth / 2, el.ActualHeight / 2), this);
-            bool Upright() => Parts<FrameworkElement>(_root).Where(e => e.IsVisible && e.ActualWidth > 0 && e is TextBlock or VectorIcon or MiniSlider or System.Windows.Controls.Image && e != _navIcon)
+            bool Upright() => Parts<FrameworkElement>(_root).Where(e => e.IsVisible && e.ActualWidth > 0 && e is TextBlock or VectorIcon or MiniSlider or System.Windows.Controls.Image)
                 .All(e =>
                 {
                     // turned is fine (a chevron), mirrored is not
@@ -3546,18 +3499,17 @@ namespace EdgeMixer
             _testMonitors = new List<(string, System.Drawing.Rectangle, bool)> { (@"\\.\DISPLAY1", new System.Drawing.Rectangle(-1920, 0, 1920, 1036), false), (@"\\.\DISPLAY2", new System.Drawing.Rectangle(0, 0, 1920, 1036), true) };
             double unit = VisualTreeHelper.GetDpi(this).DpiScaleX;
             Click(Foot(0));
-            Click(Row("Расположение", "Position")); await Task.Delay(NavMs + 150); Run();
+            Click(SectionAt(_placePage)); await Task.Delay(SectionMs); Run();
             var places = Parts<ABorder>(_placePage).ToList();
-            Check("the place has a page: two edges and two monitors", _subPage == _placePage && places.Count == 4 && Access.Of(places[3]).Name().StartsWith("Монитор 2, основной"));
+            Check("the place has a section: two edges and two monitors", _page == _placePage && places.Count == 4 && Access.Of(places[3]).Name().StartsWith("Монитор 2, основной"));
             Toggle touches = Parts<Toggle>(_placePage).Single();
             bool touchWas = touches.IsOn || _settings.EdgeOpens; Click(Center(touches)); bool touchOn = touches.IsOn && _settings.EdgeOpens; Click(Center(touches));
             Check("the edge that opens is the last on this page, off until it is switched on", !touchWas && touchOn && !_settings.EdgeOpens && Center(touches).Y > Center(places[3]).Y);
             double gearRight = Seen(_gear).X;
-            bool PointsBack() => _navIcon.TranslatePoint(new Point(0, 1), this).X < _navIcon.TranslatePoint(new Point(), this).X - 0.5;   // drawn as a chevron that points down
-            bool backAtRight = PointsBack();
+            bool besideRound = Seen(_side).X < Seen(_pages).X && Seen(_pages).X < Seen(_gear).X + SectionW;
             Click(Center(places[1])); Run(); UpdateLayout();
-            Check("the left edge: the open panel moves over at once", _settings.LeftEdge && Near(Left * unit, 0, 1) && Near(Seen(_gear).X, WinW - gearRight, 0.6) && _subPage == _placePage && Upright());
-            Check("the way back points to the left at both edges", backAtRight && PointsBack());
+            Check("the left edge: the open panel moves over at once", _settings.LeftEdge && Near(Left * unit, 0, 1) && Near(Seen(_gear).X, WinW - gearRight, 0.6) && _page == _placePage && Upright());
+            Check("the column stands at the rounded side at both edges", besideRound && Seen(_side).X > Seen(_pages).X);
             Click(Center(places[0 + 2])); Run();
             Check("another monitor: the panel is at its edge", _settings.Monitor == @"\\.\DISPLAY1" && Near(Left * unit, -1920, 1));
             _testMonitors.RemoveAt(0); Placement();
@@ -3700,13 +3652,13 @@ namespace EdgeMixer
                 double TitleLeft(FrameworkElement head) => head.TranslatePoint(new Point(), _root).X - (Edge - PanelW);
                 var heads = new List<string> { $"{TitleTop(_mixer.Title):0} {TitleLeft(_mixer.Title):0}" };
                 OpenPanel(Big.None); Run(); OpenPanel(Big.Settings); Run(300); UpdateLayout();
-                heads.Add($"{TitleTop(_title):0} {TitleLeft(_title):0}");
-                var frame = Below(_rootPage).OfType<Border>().First(b => b.Background == Theme.Cell && b.IsVisible);
+                heads.Add($"{TitleTop(_settingsTitle):0} {TitleLeft(_settingsTitle):0}"); bool oneLine = TitleTop(_title) == TitleTop(_settingsTitle) && Near(TitleLeft(_title), SectionX, 0.1);
+                var frame = Below(_page).OfType<Border>().First(b => b.Background == Theme.Cell && b.IsVisible);
                 double frameLeft = TitleLeft(frame), frameRight = Edge - frame.TranslatePoint(new Point(frame.ActualWidth, 0), _root).X;
                 OpenPanel(Big.None); Run(); OpenPanel(Big.Devices); Run(300); UpdateLayout();
                 var devHead = Below(_devicesPanel).OfType<TrackedText>().First();
                 heads.Add($"{TitleTop(devHead):0} {TitleLeft(devHead):0}");
-                Check($"the titles of the big panels stand in one place ({string.Join(", ", heads)}), the frames in line with them ({frameLeft:0} {frameRight:0})", heads.Distinct().Count() == 1 && heads[0] == "24 24" && Near(frameLeft, Dim.CardEdge, 0.1) && Near(frameRight, Dim.G, 0.1));
+                Check($"the titles of the big panels stand in one place ({string.Join(", ", heads)}), the title of a section and its frames 234 from there and 14 from the edge of the screen ({frameLeft:0} {frameRight:0})", oneLine && heads.Distinct().Count() == 1 && heads[0] == "24 24" && Near(frameLeft, 234, 0.1) && Near(frameRight, Dim.G, 0.1));
                 OpenPanel(Big.None); Run();
 
                 string langWas = Loc.Lang; bool edgeWas = _settings.LeftEdge;
@@ -3724,14 +3676,14 @@ namespace EdgeMixer
                         foreach (var framed in new[] { Big.Settings, Big.Devices })
                         {
                             OpenPanel(framed); Run(300); UpdateLayout();
-                            var frameSeen = framed == Big.Settings ? Below(_rootPage).OfType<Border>().First(b => b.Background == Theme.Cell && b.IsVisible) : Below(_devicesPanel).OfType<Border>().First(b => b.Background == Theme.DeviceCell && b.IsVisible);
-                            var across = new[] { frameSeen.TranslatePoint(new Point(), _root).X, frameSeen.TranslatePoint(new Point(frameSeen.ActualWidth, 0), _root).X };
+                            var frameSeen = framed == Big.Settings ? Below(_page).OfType<Border>().First(b => b.Background == Theme.Cell && b.IsVisible) : Below(_devicesPanel).OfType<Border>().First(b => b.Background == Theme.DeviceCell && b.IsVisible);
+                            var across = new[] { framed == Big.Settings ? _at.Row : frameSeen, frameSeen }.SelectMany(p => new[] { p.TranslatePoint(new Point(), _root).X, p.TranslatePoint(new Point(p.ActualWidth, 0), _root).X }).ToList();
                             sides.Add($"{across.Min() - (Edge - PanelW):0} {Edge - across.Max():0}");
                             OpenPanel(Big.None); Run();
                         }
                     }
                 _settings.LeftEdge = edgeWas; Placement(); SetLanguage(langWas); Run(); UpdateLayout();
-                Check($"the rows of the mixer and the frames of the other panels keep 24 at the rounded side and 14 at the screen's, at both edges and in both directions ({string.Join(", ", sides)})", sides.All(d => d == "24 14"));
+                Check($"the rows of the mixer and the frames of the other panels keep 24 at the rounded side (the settings: their column) and 14 at the screen's, at both edges and in both directions ({string.Join(", ", sides)})", sides.All(d => d == "24 14"));
             }
 
             // the switches: a flat capsule in a capsule
@@ -3797,9 +3749,9 @@ namespace EdgeMixer
                         _settings.LeftEdge = atLeft; Placement(); SetLanguage(l.code); Run();
                         bool swFirst = !atLeft && l.code == "ru";
                         OpenPanel(Big.Settings); Run(200); UpdateLayout();
-                        foreach (var page in new FrameworkElement[] { _rootPage, _buttonsPage, _playerPage, _placePage, _alertsPage })
+                        foreach (var page in _sections.Select(s => s.Page))
                         {
-                            if (page != _rootPage) { PushPage(page, "Настройки", "Settings", false); Run(5); UpdateLayout(); }
+                            OpenSection(page, false); Run(5); UpdateLayout();
                             foreach (var t in Below(page).OfType<Toggle>().Where(t => t.IsVisible).ToList())
                             {
                                 DependencyObject swUp = t; while (!(swUp is Border { Background: var swBack } && swBack == Theme.Cell)) swUp = VisualTreeHelper.GetParent(swUp);
@@ -3807,7 +3759,6 @@ namespace EdgeMixer
                                 if (swFirst) SwShape(t, false);
                             }
                             if (page == _alertsPage && swFirst) await SwPress(Below(page).OfType<Toggle>().First());
-                            if (page != _rootPage) PopPage(false);
                         }
                         OpenPanel(Big.None); Run();
                         SetHovered(_items.First(i => i.App.PinKey == "chrome.exe" && !i.Removing)); _menuOpen = true; Run(); UpdateLayout();
@@ -3827,7 +3778,7 @@ namespace EdgeMixer
                         if (favourites < 0) swCut.Add($"{Loc.Lang} VPN {favourites:0.0}");
                     }
                 _settings.LeftEdge = swEdge; Placement(); SetLanguage(swLang); Run(); UpdateLayout();
-                Check($"switches: 52x24 with a knob of 32x20 in the settings ({swBig}), 40x18 with one of 22x14 in the menu ({swSmall}), flat and round, 2 around the knob on and off " + string.Join(", ", swShape.Take(4)), swShape.Count == 0 && swBig == 13 && swSmall == 2);
+                Check($"switches: 52x24 with a knob of 32x20 in the settings ({swBig}), 40x18 with one of 22x14 in the menu ({swSmall}), flat and round, 2 around the knob on and off " + string.Join(", ", swShape.Take(4)), swShape.Count == 0 && swBig == 17 && swSmall == 2);
                 Check("switches: a pressed knob stretches to the middle and never leaves its track " + string.Join(", ", swPressed), swPressed.Count == 0);
                 Check("switches: 16 from the edge of the frame in the settings, in line with the slider in the menu, at both edges in every language " + string.Join(", ", swPlace.Take(6)), swPlace.Count == 0);
                 Check($"switches: no label is cut in any language (least room {swLeast:0.0}) " + string.Join(", ", swCut.Distinct()), swCut.Count == 0);
@@ -3841,11 +3792,11 @@ namespace EdgeMixer
             _testStreams = null; SetHovered(null); Run();
 
             // keys that another program holds
-            OpenPanel(Big.Settings); PushPage(_keysPage, "Горячие клавиши", "Keyboard shortcuts", false);
+            OpenPanel(Big.Settings); OpenSection(_keysPage, false);
             _hotkeyFailed.Add(1); foreach (var p in _hotkeyRows) p(); Run();
             var keyRows = Parts<ABorder>(_keysPage).Where(r => Access.Of(r)?.Name != null).Select(r => Access.Of(r).Name()).ToList();
             Check("taken keys are named, not only coloured", keyRows.Count(n => n.Contains("Занято другой программой")) == 1 && keyRows[1] == "Микрофон, Win + Alt + N, Занято другой программой");
-            _hotkeyFailed.Clear(); foreach (var p in _hotkeyRows) p(); PopPage(); OpenPanel(Big.None); Run();
+            _hotkeyFailed.Clear(); foreach (var p in _hotkeyRows) p(); OpenPanel(Big.None); Run();
             KeycapChecks(Check, frames => Run(frames));
 
             // the cover comes after the title, or slowly
@@ -3962,13 +3913,15 @@ namespace EdgeMixer
             Wheel(Center(_mixer.SliderOf(first)), -120);
             Check("the mixer fits the screen and scrolls", _cardBottom.Value - _cardTop.Value <= 708.1 && first.Volume == vol && _cardTop.Value >= 9.9);
             Click(Foot(0));
-            _testH = 400 + 20; Placement(); Click(Foot(0)); Run(300);
+            _testH = 400 + 20; Placement(); Click(Foot(0)); OpenSection(_aboutPage, false); Run(300); UpdateLayout(); var lowPage = ScrollOf(_aboutPage);
             Check("settings fit a low screen, the gear in their corner", _big == Big.Settings && _cardTop.Value >= 9.9 && _cardBottom.Value <= 410.1 && Near(_cardBottom.Value, ColBottom(), 0.2));
-            Check("and start at the top", _rootScroll.VerticalOffset == 0 && _rootScroll.ScrollableHeight > 60);
+            Check("and start at the top", lowPage.VerticalOffset == 0 && lowPage.ScrollableHeight > 60 && _sideView.VerticalOffset == 0 && _sideView.ScrollableHeight > 60);
             Scroll(Center(_pages), -12);
-            Check("a small wheel event scrolls them a little", Near(_rootScroll.VerticalOffset, 4.8, 0.3));
+            Check("a small wheel event scrolls them a little", Near(lowPage.VerticalOffset, 4.8, 0.3));
             Scroll(Center(_pages), -2400);
-            Check("the wheel scrolls them to the end", Near(_rootScroll.VerticalOffset, _rootScroll.ScrollableHeight, 0.5));
+            Check("the wheel scrolls them to the end", Near(lowPage.VerticalOffset, lowPage.ScrollableHeight, 0.5));
+            Scroll(Center(_side), -2400); UpdateLayout();
+            Check("the column scrolls by itself, down to its last row", Near(_sideView.VerticalOffset, _sideView.ScrollableHeight, 0.5) && _sections[^1].Row.TranslatePoint(new Point(0, SideRowH), _sideView).Y <= _sideView.ActualHeight + 0.5);
             OpenPanel(Big.None); Run(300);
 
             // the VPN button
@@ -4134,6 +4087,20 @@ namespace EdgeMixer
             Check("the process that listens on a port is found", VpnService.Listener(port) == Environment.ProcessId);
             door.Stop();
 
+            // which program is on, from made-up ports and adapters
+            string[] cable = { "Ethernet" };
+            (VpnClient, bool) OnBy(int systemPort, string[] adaptersUp, int serverPort, params (int port, VpnClient whose)[] open) =>
+                VpnService.State(both, systemPort, adaptersUp, serverPort, p => open.FirstOrDefault(o => o.port == p).whose);
+            Check("INCY as a server: its open port tells that it is on, not as a tunnel", OnBy(0, cable, 10808, (10808, incy)) == (incy, false));
+            Check("INCY as a server but disconnected: its port is closed, it is off", OnBy(0, cable, 10808) == (null, false) && OnBy(0, cable, 10808, (10813, incy)) == (null, false));
+            Check("another process on the port of INCY does not count", OnBy(0, cable, 10808, (10808, null)) == (null, false) && OnBy(0, cable, 10808, (10808, happ)) == (null, false));
+            Check("in the other modes an open port alone does not count", OnBy(0, cable, 0, (10808, incy)) == (null, false));
+            Check("the system proxy tells the program as before", OnBy(10808, cable, 0, (10808, incy)) == (incy, false) && OnBy(2080, cable, 10808, (2080, happ), (10808, incy)) == (happ, false) && OnBy(3128, cable, 0) == (null, false));
+            Check("a tunnel tells the program as before", OnBy(0, new[] { "Ethernet", "INCY Tunnel" }, 0) == (incy, true) && OnBy(0, new[] { "happ-tun" }, 0, (10808, incy)) == (happ, true));
+            (bool, int) ModeOf(string json) { using var modeDoc = System.Text.Json.JsonDocument.Parse(json); return IncyServers.Mode(modeDoc.RootElement); }
+            Check("the modes of INCY: only the server has a port, only TUN is a tunnel", ModeOf("{\"tunnelMode\":\"PROXY_ONLY\",\"socksPort\":10808}") == (false, 10808) && ModeOf("{\"tunnelMode\":\"SYSTEM_PROXY\",\"socksPort\":10808}") == (false, 0) && ModeOf("{\"tunnelMode\":\"TUN\",\"socksPort\":10808}") == (true, 0));
+            Check("settings of INCY without a mode or a port are no server", ModeOf("{}") == (false, 0) && ModeOf("{\"tunnelMode\":\"PROXY_ONLY\"}") == (false, 0) && ModeOf("{\"tunnelMode\":\"PROXY_ONLY\",\"socksPort\":\"x\"}") == (false, 0) && ModeOf("{\"tunnelMode\":null}") == (false, 0));
+
             // without the player
             var tune = _audio.AllApps.First(IsApp); tune.LastSound = DateTime.Now;
             ShowPlayer(new Track { Source = "x", Title = "Song", Artist = "A", Playing = true }, tune); SyncItems(); Run(300);
@@ -4165,6 +4132,12 @@ namespace EdgeMixer
             await MicrophoneChoiceChecks(Check, Run, Click);
             await UpdateServiceChecks(Check);
             await UpdateWindowChecks(Check, Run, Click);
+            await AiServiceChecks(Check);
+            await AiWindowChecks(Check, Run, Click);
+            await AiResetChecks(Check); await AiNewsChecks(Check, Run);
+            StayChecks(Check, Run);
+            await SectionChecks(Check, Run, Click);
+            GlassChecks(Check, n => Run(n));
 
             Collapse();
             for (int i = 0; i < 600 && Frame(1 / 60.0); i++) { }

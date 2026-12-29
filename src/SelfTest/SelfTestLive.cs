@@ -186,16 +186,16 @@ namespace EdgeMixer
                 OpenPanel(Big.Settings); Go();
                 System.Drawing.Rectangle Area(int k) => new System.Drawing.Rectangle(k * 1920, 0, 1920, 1040);
                 _testMonitors = new List<(string, System.Drawing.Rectangle, bool)> { (@"\\.\DISPLAY1", Area(0), true) };
-                FillMonitors(); PushPage(_placePage, "Расположение", "Position", false); Go(); int single = _monitorHost.Children.Count;
+                OpenSection(_placePage, false); Go(); int single = _monitorHost.Children.Count;
                 _testMonitors = new List<(string, System.Drawing.Rectangle, bool)> { (@"\\.\DISPLAY1", Area(0), true), (@"\\.\DISPLAY2", Area(1), false) };
                 AudioTick(); Go(); int both = _monitorHost.Children.Count;
                 _testMonitors = _testMonitors.Take(1).ToList(); AudioTick(); Go();
-                Check("the settings: a monitor that is connected is on the open page", single == 0 && both == 2 && _monitorHost.Children.Count == 0 && _subPage == _placePage);
-                _testMonitors = watchedMonitors; PopPage(false); FillBrowsers(); PushPage(_playerPage, "Плеер", "Player", false); Go();
+                Check("the settings: a monitor that is connected is on the open page", single == 0 && both == 2 && _monitorHost.Children.Count == 0 && _page == _placePage);
+                _testMonitors = watchedMonitors; OpenSection(_playerPage, false); Go();
                 int Choices() => ((Panel)((Border)_browserHost.Children[0]).Child).Children.OfType<ABorder>().Count();
                 int had = Choices(); _testBrowsers = Browsers().Append(("new.exe", "New browser")).ToList(); _browsersAt = default; AudioTick(); Go(); int more = Choices();
                 _testBrowsers = null; _browsersAt = default; AudioTick(); Go();
-                Check("a new browser is in the open list of the player", had == 3 && more == 4 && Choices() == 3 && _subPage == _playerPage);
+                Check("a new browser is in the open list of the player", had == 3 && more == 4 && Choices() == 3 && _page == _playerPage);
                 OpenPanel(Big.None); Go();
             }
 
