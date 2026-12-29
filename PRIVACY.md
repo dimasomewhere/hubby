@@ -14,8 +14,8 @@ Updated 29 December 2026
 
 **When Hubby goes online:**
 
-- **GitHub.** Checks for updates when it starts, every four hours, after sleep and when you open the settings. Without an answer it asks again sooner. It downloads an update only after you click "Update". You can turn the check off in the settings: "Check for updates".
-- **Discord.** Only if you turned on "Voices in Discord" and gave permission. Hubby sees the names of the people in your voice channel and the volume and mute you set for them, and passes your changes on to Discord. It does not listen to conversations, read messages or learn your password. The names and the access key are not written to disk.
+- **GitHub.** Checks for updates when it starts, every four hours, after sleep and when you open the settings. Without an answer it asks again sooner. If there is a new version, it also loads the list of changes. It downloads an update only after you click "Update". You can turn the check off in the settings: "Check for updates". After that Hubby asks only when you click "Check".
+- **Discord.** Only if you turned on "People in Discord" and gave permission. Hubby sees the names of the people in your voice channel and the volume and mute you set for them, and passes your changes on to Discord. It does not listen to conversations, read messages or learn your password. The names and the access key are not written to disk.
 - **VPN servers.** If you use INCY, Hubby reads its list of servers on your computer and checks their response time. It does not show the addresses and keys of the servers or keep them. When you pick a server, Hubby changes that selection in the INCY settings.
 
 GitHub, Discord and the VPN servers see your IP address when this happens, as with any connection. Their own rules describe what they do with the data.
