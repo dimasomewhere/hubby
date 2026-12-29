@@ -12,6 +12,9 @@ namespace EdgeMixer
         public static readonly Curve Gentle = new Curve(0.4, 0.1, 0.6, 0.9);
         public static readonly Curve Ease = new Curve(0.25, 0.1, 0.25, 1);
 
+        /// <summary>The settings pages slide on it: fast at first, a long soft end.</summary>
+        public static readonly Curve Page = new Curve(0.32, 0.72, 0, 1);
+
         readonly double _x1, _y1, _x2, _y2;
         Curve(double x1, double y1, double x2, double y2) { _x1 = x1; _y1 = y1; _x2 = x2; _y2 = y2; }
 
