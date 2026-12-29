@@ -69,15 +69,17 @@ namespace EdgeMixer
         // The chevron of a row fills 10 by 6 of its box: from the edge of the box to what is seen there are 5 when it points aside, 3 when it points down
         const double ChevBox = 16, ChevAside = 5, ChevDown = 3;
         const double FooterTop = 5, FooterBottom = 4;   // footnote under a cell: nearer to it than to the next one, which is CardEdge below its letters
-        // as high as the first page needs, the longest one; the frame of an update comes on top (UpdateRoom). Only a low screen makes a page scroll.
-        const double SettingsBodyH = 10 * CellRowH + 5 + 3 * Dim.FrameGap + Dim.CardInside + 2 * (FooterTop + Ui.LhFootnote + FooterBottom) + Ui.LhFootnote;   // the footnote of Discord has two lines
+        const double BlockTop = 24, BlockBottom = 8;     // the title of a block: from what is above it and to its own frame
+        // as high as the first page needs, the longest one. Only a low screen makes a page scroll.
+        const double SettingsBodyH = UpdateH + 10 * CellRowH + 5 + 4 * Dim.FrameGap + FooterTop + 2 * Ui.LhFootnote + FooterBottom   // the footnote of Discord has two lines
+                                     + BlockTop - FooterBottom + Ui.LhSection + BlockBottom;                                      // "Внешний вид"
         const double SettingsH = Dim.PanelBody + SettingsBodyH + Dim.PanelFooter;
 
         /// <summary>Size of the open panel, column included. Settings have a fixed height; the mixer and the devices are as tall as
         /// their rows need, the column folds down into them. An open panel may grow but never shrinks. On a screen too low for them both get the height there is and scroll.</summary>
         double PanelW => _bigShown == Big.Mixer ? MixerPanel.TotalW : SettingsTotalW;
         double PanelH => Math.Min(Math.Max(_keptH, PanelNeeds), MaxPanelH);
-        double PanelNeeds => _bigShown == Big.Settings ? SettingsH + UpdateRoom
+        double PanelNeeds => _bigShown == Big.Settings ? SettingsH
             : _bigShown == Big.Mixer ? _mixer.Needed : _devicesPanel.Needed;
         double _keptH;   // the greatest height since the panel was opened
         double MaxPanelH => Math.Max(200, WinH - 20);
@@ -277,7 +279,13 @@ namespace EdgeMixer
 
             Content = _root;
             _root.Children.Add(_shape);
-            _shape.MouseLeftButtonDown += (_, __) => { if (!_expanded && !InGame()) ShowPanel(); };   // a click on the handle itself opens it, but not in a game
+            _shape.MouseLeftButtonDown += (_, __) =>   // a click on the handle itself opens it, but not in a game
+            {
+                if (_expanded || InGame()) return;
+                bool offer = _dropOut && _dropNews?.About is UpdateNews { Done: false };
+                ShowPanel();
+                if (offer) OpenUpdate();
+            };
             _root.Children.Add(_itemsLayer);
             BuildChrome();
             BuildHoverCard();
@@ -685,7 +693,12 @@ namespace EdgeMixer
             _big = _bigShown = b;
             _keptH = 0;
             _fullH = PanelH;
-            if (b == Big.Settings) { ShowUpdate(); if (_update.DueInSettings) _ = _update.Check(); }
+            if (b == Big.Settings)
+            {
+                ShowUpdate();
+                if (HasUpdate && !_update.Postponed) OpenUpdatePage(false);
+                if (_update.DueInSettings) _ = _update.Check();
+            }
             if (b == Big.Devices) { RefreshBatteries(); _batteryTimer.Start(); }
             if (_cardW.Value < 60)
             {
@@ -1489,7 +1502,7 @@ namespace EdgeMixer
 
         void Apply(double dt)
         {
-            double colW = _colW.Value;
+            double colW = Math.Max(_colW.Value, HandleW);   // the spring swings past its end: the handle never gets narrower than its dot needs
             double colTop = _colCY.Value - _colH.Value / 2;
             double colBottom = _colCY.Value + _colH.Value / 2;
             double cardW = Math.Max(0, _cardW.Value);
@@ -2495,6 +2508,9 @@ namespace EdgeMixer
 
         // ------------------------------------------------------------------ settings panel
 
+        /// <summary>The row of the volumes in Discord.</summary>
+        static readonly (string Ru, string En) DiscordRow = ("Собеседники в Discord", "People in Discord");
+
         void BuildSettings()
         {
             _sc = new Grid { Width = SettingsTotalW, Height = SettingsH, Opacity = 0, Visibility = Visibility.Collapsed, Background = Brushes.Transparent };
@@ -2525,36 +2541,33 @@ namespace EdgeMixer
             var body = new StackPanel();
             void AddGroup(params Action<StackPanel>[] rows)
             {
-                if (body.Children.Count > 0) body.Children.Add(new Border { Height = body.Children[^1] is TextBlock ? Dim.CardInside : Dim.FrameGap });
+                if (body.Children.Count > 0 && body.Children[^1] is Border) body.Children.Add(new Border { Height = Dim.FrameGap });   // under words they have the room they need
                 var group = new StackPanel();
                 foreach (var add in rows) add(group);
                 body.Children.Add(Cell(group));
             }
-            // the panel itself
+            // its own version
+            AddGroup(g => g.Children.Add(BuildUpdate()), g => AddToggle(g, "Проверять обновления", "Check for updates", () => _settings.CheckUpdates, SwitchUpdates));
+            AddGroup(g => AddNav(g, "Плеер", "Player", PlayerAppName, () => { FillBrowsers(); PushPage(_playerPage, "Плеер", "Player"); }));
+            // a cell of its own, so that the footnote is about its switch alone
+            AddGroup(g => AddToggle(g, DiscordRow.Ru, DiscordRow.En, () => _settings.DiscordVoices, on => { _settings.DiscordVoices = on; UseDiscord(on); }));
+            body.Children.Add(SectionFooter("Громкость каждого участника голосового канала.\nПримите запрос Hubby в окне Discord", "A volume for everyone in your voice channel.\nAccept Hubby’s request in the Discord window"));
+            // how the panel looks
+            body.Children.Add(Loc.Bind(BlockTitle("", body.Children[^1]), "Внешний вид", "Appearance"));
             AddGroup(
                 g => AddNav(g, "Отображение кнопок", "Buttons shown", () => "", () => { ResetHidden(); PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown"); }),
                 g => AddNav(g, "Тема", "Theme", () => _settings.Theme == Theme.AsWindows ? Loc.S("Как в Windows", "Match Windows") : _settings.Theme == 2 ? Loc.S("Светлая", "Light") : _settings.Theme == 3 ? Loc.S("Стекло", "Glass") : Loc.S("Тёмная", "Dark"),
                             () => PushPage(_themePage, "Тема", "Theme")),
                 g => AddNav(g, "Расположение", "Position", () => _settings.LeftEdge ? Loc.S("Слева", "Left") : Loc.S("Справа", "Right"),
-                            () => { FillMonitors(); PushPage(_placePage, "Расположение", "Position"); }),
-                g => AddNav(g, "Плеер", "Player", PlayerAppName, () => { FillBrowsers(); PushPage(_playerPage, "Плеер", "Player"); }));
+                            () => { FillMonitors(); PushPage(_placePage, "Расположение", "Position"); }));
             // what it does
             AddGroup(
                 g => AddNav(g, "Горячие клавиши", "Keyboard shortcuts", () => "", () => PushPage(_keysPage, "Горячие клавиши", "Keyboard shortcuts")),
                 g => AddNav(g, "Уведомления", "Notifications", () => "", () => PushPage(_alertsPage, "Уведомления", "Notifications")));
-            // a cell of its own, so that the footnote is about its switch alone
-            AddGroup(g => AddToggle(g, "Голоса в Discord", "Voices in Discord", () => _settings.DiscordVoices, on => { _settings.DiscordVoices = on; UseDiscord(on); }));
-            body.Children.Add(SectionFooter("Громкость каждого участника голосового канала.\nПримите запрос Hubby в окне Discord", "A volume for everyone in your voice channel.\nAccept Hubby’s request in the Discord window"));
             // the program
             AddGroup(
                 g => AddNav(g, "Язык", "Language", () => Loc.NativeName, () => PushPage(_langPage, "Язык", "Language")),
                 g => AddToggle(g, "Запуск с Windows", "Start with Windows", () => _settings.Autostart, on => _settings.Autostart = on));
-
-            // its own version
-            AddGroup(g => AddToggle(g, "Проверять обновления", "Check for updates", () => _settings.CheckUpdates, SwitchUpdates));
-            body.Children.Add(BuildUpdateFoot());
-            body.Children.Insert(0, BuildUpdate());
-            ShowUpdate();
 
             // sub-pages: a single cell of choices with a check mark on the current one
             _langPage = ChoicePage(Loc.Languages.Select(l => (l.name, l.name, (Func<bool>)(() => Loc.Lang == l.code), (Action)(() => SetLanguage(l.code)))).ToArray());
@@ -2577,7 +2590,8 @@ namespace EdgeMixer
             _alertsPage = BuildAlertsPage();
             _playerPage = BuildPlayerPage();
             _keysPage = BuildHotkeysPage();
-            _subPages = new[] { _buttonsPage, _alertsPage, _langPage, _themePage, _placePage, _playerPage, _keysPage };
+            _updatePage = BuildUpdatePage();
+            _subPages = new[] { _buttonsPage, _alertsPage, _langPage, _themePage, _placePage, _playerPage, _keysPage, _updatePage };
             foreach (var p in _subPages.Prepend(_rootPage))
             {
                 p.RenderTransform = new TranslateTransform();
@@ -2585,6 +2599,8 @@ namespace EdgeMixer
             }
             foreach (var p in _subPages) p.Visibility = Visibility.Collapsed;
             AddBody(inner, _pages);
+            _sc.Children.Add(BuildUpdateFeet());
+            ShowUpdate();
 
             _root.Children.Add(_sc);
             // the gear sits in the panel's footer, so it must stay above the panel to get hover and clicks
@@ -2824,14 +2840,13 @@ namespace EdgeMixer
         TextBlock _hiddenCaption, _hiddenNone, _hiddenNote;
         FrameworkElement _shownCell;
         const double HiddenRowH = CellRowH + 1;   // with the line above it
-        const double CaptionTop = 19, CaptionBottom = 5;   // CardEdge above the capital letters and Gap under them
         /// <summary>How high the list is, and how far it is scrolled.</summary>
         readonly Tween _hiddenH = new Tween(CellRowH), _hiddenY = new Tween(0);
         int _hiddenTop;    // rows scrolled away
         int _hiddenWheel;
         long _hiddenWheelAt;
 
-        /// <summary>One setting with two switches: "Плеер" among the buttons and, the other way round, "Скрыть Плеер" on the page of the player.</summary>
+        /// <summary>One setting with two switches: "Плеер" among the buttons and "Отображать плеер" on the page of the player.</summary>
         void SetPlayerShown(bool on)
         {
             _settings.ShowPlayer = on;
@@ -2876,8 +2891,7 @@ namespace EdgeMixer
                 SyncItems();
             });
             _shownCell = Cell(shown);
-            _hiddenCaption = Loc.Bind(Ui.Styled("", Ui.Style.Section, Theme.Text), "Скрытые приложения", "Hidden apps");
-            _hiddenCaption.Margin = new Thickness(CellPadX, CaptionTop, CellPadX, CaptionBottom);
+            _hiddenCaption = Loc.Bind(BlockTitle("", _shownCell), "Скрытые приложения", "Hidden apps");
             _hiddenNote = SectionFooter("Нажмите на приложение, чтобы вернуть его в панель", "Click an app to bring it back to the panel");
             var page = new Border
             {
@@ -2980,12 +2994,12 @@ namespace EdgeMixer
         FrameworkElement BuildPlayerPage()
         {
             FillBrowsers();
-            StackPanel hide = new StackPanel(), look = new StackPanel();
-            AddToggle(hide, "Скрыть Плеер", "Hide Player", () => !_settings.ShowPlayer, on => SetPlayerShown(!on));
+            StackPanel shown = new StackPanel(), look = new StackPanel();
+            AddToggle(shown, "Отображать плеер", "Show player", () => _settings.ShowPlayer, SetPlayerShown);
             AddToggle(look, "Адаптивные цвета", "Adaptive colors", () => _settings.CoverColors, on => { _settings.CoverColors = on; WearCover(); });
             return new Border { Background = Theme.Page, Child = Ui.Scroll(new StackPanel { Background = Brushes.Transparent, Children =
             {
-                Cell(hide),
+                Cell(shown),
                 new Border { Height = Dim.FrameGap },
                 _browserHost,
                 SectionFooter("Авто: сначала Spotify, иначе то, что играет", "Auto: Spotify first, otherwise whatever is playing"),
@@ -3236,6 +3250,7 @@ namespace EdgeMixer
             _title.Text = TitleOf();
             LeaveOnly(page, below);
             ShowNavBack(true, animate);
+            if (page == _updatePage) ShowFeet(true, animate);
             Wake();   // re-run Layout so the "‹" becomes clickable
             if (!animate)
             {
@@ -3264,6 +3279,7 @@ namespace EdgeMixer
             _title.Text = TitleOf();
             LeaveOnly(below, page);
             ShowNavBack(_subPage != null, animate);
+            if (page == _updatePage) ShowFeet(false, animate);
             Wake();
             foreach (var r in _resync) r();
             if (!animate)
@@ -3461,6 +3477,18 @@ namespace EdgeMixer
             t.Margin = new Thickness(CellPadX, FooterTop, CellPadX, FooterBottom);
             return t;
         }
+
+        /// <summary>The title over a frame that names the block, the same everywhere: Geist 15 Medium, in line with the words in the frames,
+        /// 24 under a frame or a caption, 8 over its own frame. The first one on a page has no room of its own above.</summary>
+        static TextBlock BlockTitle(string text, UIElement above)
+        {
+            var t = Ui.Styled(text, Ui.Style.Block, Theme.Text);
+            t.Margin = BlockRoom(above);
+            return t;
+        }
+
+        static Thickness BlockRoom(UIElement above) =>
+            new Thickness(CellPadX, above == null ? 0 : above is TextBlock ? BlockTop - FooterBottom : BlockTop, CellPadX, BlockBottom);
 
         static TextBlock RowTitle(string s)
         {

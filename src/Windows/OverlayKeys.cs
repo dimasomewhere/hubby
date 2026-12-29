@@ -136,7 +136,7 @@ namespace EdgeMixer
                 (Point At, double Row) Mid(FrameworkElement el)
                 {
                     var p = el.TranslatePoint(new Point(el.ActualWidth / 2, el.ActualHeight / 2), this);   // from left to right as it is seen, at either edge
-                    FrameworkElement view = _peopleView.IsAncestorOf(el) ? _peopleView : _deviceScroll.IsAncestorOf(el) ? _deviceScroll : _routeScroll.IsAncestorOf(el) ? _routeScroll : _serverScroll.IsAncestorOf(el) ? _serverScroll : _hiddenView.IsAncestorOf(el) ? _hiddenView : null;
+                    FrameworkElement view = _peopleView.IsAncestorOf(el) ? _peopleView : _deviceScroll.IsAncestorOf(el) ? _deviceScroll : _routeScroll.IsAncestorOf(el) ? _routeScroll : _serverScroll.IsAncestorOf(el) ? _serverScroll : _hiddenView.IsAncestorOf(el) ? _hiddenView : _changesView.IsAncestorOf(el) ? _changesView : null;
                     if (view == null) return (p, p.Y);
                     // a person, a server or a hidden app scrolled out of the list still comes before what is under it
                     double top = view.TranslatePoint(new Point(), this).Y;
@@ -147,6 +147,7 @@ namespace EdgeMixer
             }
             if (PanelOpen)
             {
+                if (_big == Big.Settings && _subPage == _updatePage) Inside(_updateFeet);   // first what the page is for, then the list
                 Inside(_big == Big.Mixer ? _mixer : _big == Big.Devices ? _devicesPanel : _subPage ?? _rootPage);
                 if (_subPage != null) all.Add(_navBack);
             }
