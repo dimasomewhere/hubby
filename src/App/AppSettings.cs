@@ -30,6 +30,10 @@ namespace EdgeMixer
         public bool ShowPlayer { get; set; } = true;
         /// <summary>The VPN button, if INCY or Happ is installed (missing in older settings files: on).</summary>
         public bool ShowVpn { get; set; } = true;
+        /// <summary>The button "Лимиты AI", if Claude Code or Codex is installed (missing in older settings files: on).</summary>
+        public bool ShowAi { get; set; } = true;
+        /// <summary>Services that are not wanted in its card: "claude", "codex". A new one is shown.</summary>
+        public List<string> AiHidden { get; set; } = new List<string>();
         /// <summary>The program the VPN button connects with: "incy" or "happ"; null until one is chosen.</summary>
         public string VpnClient { get; set; }
         /// <summary>The list of servers shows only those marked as favourites in INCY (missing in older settings files: on).</summary>
@@ -67,6 +71,11 @@ namespace EdgeMixer
         public bool LeftEdge { get; set; } = false;
         /// <summary>The pointer opens the panel anywhere on its edge of the screen, not only at the handle (missing in older settings files: off).</summary>
         public bool EdgeOpens { get; set; } = false;
+        /// <summary>"Обновление лимитов AI": a notice when a limit starts anew, and the resets it has told of: "codex|300" and their time.</summary>
+        public bool AiAlerts { get; set; } = true;
+        public Dictionary<string, DateTime> AiResetsTold { get; set; } = new Dictionary<string, DateTime>();
+        /// <summary>"Отображать всегда": the column does not fold into the handle.</summary>
+        public bool AlwaysShown { get; set; } = false;
         /// <summary>The monitor of the panel ("\\.\DISPLAY2"); empty for the main one, which also stands in for one that is not there.</summary>
         public string Monitor { get; set; } = "";
         public bool Autostart { get; set; } = false;
@@ -183,6 +192,8 @@ namespace EdgeMixer
             MicMuted.RemoveAll(string.IsNullOrEmpty);
             SoloHeard ??= new List<string>(AudioApp.DiscordKeys);
             Monitor ??= "";
+            AiHidden ??= new List<string>();
+            AiHidden.RemoveAll(string.IsNullOrEmpty);
             if (Array.TrueForAll(OverlayWindow.WaveColors, c => c.Id != WaveColor)) WaveColor = "white";
             PlayerApp ??= "";
             Hotkeys ??= new Dictionary<string, string>();
