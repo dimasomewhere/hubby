@@ -15,8 +15,8 @@ using System.Windows.Threading;
 
 namespace EdgeMixer
 {
-    /// <summary>A newer version: a drop at the edge once, a blue dot on the gear, and a page of the settings with everything that is new in it.
-    /// The first frame of the settings always says which version this is and asks for a newer one.</summary>
+    /// <summary>A newer version: a drop at the edge once, a blue dot on the gear, and the section "Обновления" with everything that is new in it.
+    /// Without one the section says which version this is, asks for a newer one and tells what this one brought.</summary>
     public sealed partial class OverlayWindow
     {
         const double UpdateH = 63, UpdateBarH = 4;
@@ -25,12 +25,9 @@ namespace EdgeMixer
         /// <summary>The new version is installed after this one has closed.</summary>
         public event Action Quit;
 
-        // the first frame of the settings
-        TextBlock _updateName, _updateWhat;
-        TextButton _updateButton;
-        // the page
         FrameworkElement _updatePage;
-        TextBlock _newName, _newWhat, _loadWhat;
+        TextBlock _updateName, _updateWhat, _loadWhat;
+        TextButton _updateButton;
         ScrollViewer _changesView;
         readonly StackPanel _changesHost = new StackPanel { Background = Brushes.Transparent };
         Grid _updateFeet, _loadRow;
@@ -100,35 +97,7 @@ namespace EdgeMixer
         /// <summary>The network may need a moment after sleep: without an answer the timer asks again a minute later.</summary>
         Task WakeUpdates() { _update.Woke(); return LookForUpdates(); }
 
-        // ---- the first frame of the settings ----
-
-        /// <summary>A name in bold and, under it, what there is to say; between them and the edges the room of every frame.</summary>
-        static Grid UpdateHead(out TextBlock name, out TextBlock what)
-        {
-            name = Ui.Styled("", Ui.Style.Section, Theme.Text);
-            name.FlowDirection = FlowDirection.LeftToRight;
-            name.HorizontalAlignment = HorizontalAlignment.Left;
-            what = Ui.Styled("", Ui.Style.Footnote, Theme.Text2);
-            var inner = new Grid { Height = UpdateH, Margin = new Thickness(CellPadX, 0, CellPadX, 0) };
-            inner.ColumnDefinitions.Add(new ColumnDefinition());
-            inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            inner.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, what } });
-            return inner;
-        }
-
-        /// <summary>Which version this is, when it asked for a newer one, and the button that asks now or shows what was found.</summary>
-        FrameworkElement BuildUpdate()
-        {
-            var inner = UpdateHead(out _updateName, out _updateWhat);
-            _updateButton = new TextButton(false, () => { if (HasUpdate) OpenUpdatePage(); else _ = _update.Check(byHand: true); }) { Margin = new Thickness(Dim.CardInside, 0, 0, 0) };
-            Access.Of(_updateButton).Name = () => _updateButton.Word + ", " + _updateWhat.Text;
-            Grid.SetColumn(_updateButton, 1);
-            inner.Children.Add(_updateButton);
-            _askRest.Tick += (_, __) => ShowUpdate();
-            Closed += (_, __) => _askRest.Stop();
-            Loc.Changed += ShowUpdate;
-            return inner;
-        }
+        // ---- the section ----
 
         void SwitchUpdates(bool on)
         {
@@ -137,9 +106,8 @@ namespace EdgeMixer
             if (on) _ = _update.Check();
         }
 
-        // ---- the page ----
-
-        /// <summary>"Обновление": the version, and under it the list of what is new, which scrolls inside rounded corners.</summary>
+        /// <summary>"Обновления": the version, when it asked for a newer one with the button that asks now, and the switch of the search. Under them
+        /// the list of what is new, which scrolls inside rounded corners.</summary>
         FrameworkElement BuildUpdatePage()
         {
             _changesView = Ui.Scroll(_changesHost);
@@ -148,18 +116,36 @@ namespace EdgeMixer
             page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(Dim.FrameGap) });
             page.RowDefinitions.Add(new RowDefinition());
-            page.Children.Add(Cell(UpdateHead(out _newName, out _newWhat)));
+            // a name in bold and, under it, what there is to say; between them and the edges the room of every frame
+            _updateName = Ui.Styled("", Ui.Style.Section, Theme.Text);
+            _updateName.FlowDirection = FlowDirection.LeftToRight;
+            _updateName.HorizontalAlignment = HorizontalAlignment.Left;
+            _updateWhat = Ui.Styled("", Ui.Style.Footnote, Theme.Text2);
+            _updateButton = new TextButton(false, () => _ = _update.Check(byHand: true)) { Margin = new Thickness(Dim.CardInside, 0, 0, 0) };
+            Access.Of(_updateButton).Name = () => _updateButton.Word + ", " + _updateWhat.Text;
+            Grid.SetColumn(_updateButton, 1);
+            var version = new Grid { Height = UpdateH, Margin = new Thickness(CellPadX, 0, CellPadX, 0) };
+            version.ColumnDefinitions.Add(new ColumnDefinition());
+            version.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            version.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _updateName, _updateWhat } });
+            version.Children.Add(_updateButton);
+            _askRest.Tick += (_, __) => ShowUpdate();
+            Closed += (_, __) => _askRest.Stop();
+            Loc.Changed += ShowUpdate;
+            var head = new StackPanel { Children = { version } };
+            AddToggle(head, "Проверять обновления", "Check for updates", () => _settings.CheckUpdates, SwitchUpdates);
+            page.Children.Add(Cell(head));
             Grid.SetRow(_changesView, 2);
             page.Children.Add(_changesView);
             return new Border { Background = Theme.Page, Child = page };
         }
 
-        /// <summary>The buttons of the page, in one line with the round ones at the bottom of the panel. Outside of the page, which ends above them.</summary>
+        /// <summary>The buttons of the section, in one line with the round one at the bottom of the panel. Outside of the section, which ends above them.</summary>
         FrameworkElement BuildUpdateFeet()
         {
-            _goButton = new TextButton(true, () => _ = _update.Install());
-            Access.Of(_goButton).Name = () => _goButton.Word + ", " + _newName.Text;
-            _laterButton = new TextButton(false, () => { _update.Postpone(); if (_subPage == _updatePage) PopPage(); }) { Margin = new Thickness(Dim.Gap, 0, 0, 0) };
+            _goButton = new TextButton(true, () => { Remember(_sections[0]); _ = _update.Install(); });
+            Access.Of(_goButton).Name = () => _goButton.Word + ", " + _updateName.Text;
+            _laterButton = new TextButton(false, () => { _update.Postpone(); OpenSection(_lastOther.Page); _cameFrom = _at.Row; }) { Margin = new Thickness(Dim.Gap, 0, 0, 0) };
             _goRow = new StackPanel { Orientation = Orientation.Horizontal, Children = { _goButton, _laterButton } };
 
             _stopButton = new TextButton(false, () => _update.Cancel()) { Margin = new Thickness(Dim.CardInside, 0, 0, 0) };
@@ -178,14 +164,14 @@ namespace EdgeMixer
             _updateFeet = new Grid
             {
                 Height = Ring, VerticalAlignment = VerticalAlignment.Bottom, Opacity = 0, Visibility = Visibility.Collapsed,
-                Margin = new Thickness(PanelPadL, 0, G + Ring + Gap + Ring + Dim.CardInside, G),   // the gear and the way back
+                Margin = new Thickness(SectionX, 0, G + Ring + Dim.CardInside, G),
                 Children = { _goRow, _loadRow },
             };
             Loc.Mirror(_updateFeet);
             return _updateFeet;
         }
 
-        /// <summary>They come and go together with the page.</summary>
+        /// <summary>They come and go together with the section.</summary>
         void ShowFeet(bool show, bool animate)
         {
             _updateFeet.IsHitTestVisible = show;
@@ -199,21 +185,15 @@ namespace EdgeMixer
             }
             var a = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.HoldEnd };
             a.KeyFrames.Add(new SplineDoubleKeyFrame(show ? 1 : 0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(show ? 220 : 160)), BtnEase));
-            if (!show) a.Completed += (_, __) => { if (_subPage != _updatePage) _updateFeet.Visibility = Visibility.Collapsed; };
+            if (!show) a.Completed += (_, __) => { if (!_updateFeet.IsHitTestVisible) _updateFeet.Visibility = Visibility.Collapsed; };
             _updateFeet.BeginAnimation(OpacityProperty, a, HandoffBehavior.SnapshotAndReplace);
-        }
-
-        void OpenUpdatePage(bool animate = true)
-        {
-            _changesView.ScrollToTop();
-            PushPage(_updatePage, "Обновление", "Software update", animate);
         }
 
         /// <summary>A click on the drop that tells of a new version goes straight to it.</summary>
         void OpenUpdate()
         {
             OpenPanel(Big.Settings);
-            if (HasUpdate && _subPage != _updatePage) OpenUpdatePage(false);
+            if (HasUpdate) OpenSection(_updatePage, false);
         }
 
         void FillBar()
@@ -229,7 +209,7 @@ namespace EdgeMixer
         /// <summary>The list: with more than one version each under its name, each block under its heading with the number of its items.</summary>
         void FillChanges()
         {
-            var changes = _update.Changes;
+            var changes = _update.MayLookUp ? _update.Changes : Array.Empty<ChangesOf>();
             object now = changes != null ? changes : _update;   // the service itself: it is still on its way
             if (now == _changesShown) return;
             _changesShown = now;
@@ -251,7 +231,7 @@ namespace EdgeMixer
                 if (_changesLink == null)
                 {
                     var link = new StackPanel();
-                    AddNav(link, "Список изменений на GitHub", "List of changes on GitHub", () => "", () => { if (_update.Release is Release r) OpenWeb(r.Page); });
+                    AddNav(link, "Список изменений на GitHub", "List of changes on GitHub", () => "", () => OpenWeb(_update.ChangesPage), Outside());
                     _changesLink = Cell(link);
                 }
                 _changesHost.Children.Add(_changesLink);
@@ -310,27 +290,28 @@ namespace EdgeMixer
             }
         }
 
-        // ---- both ----
-
         UpdateStep _updateSaid;
 
         void ShowUpdate()
         {
             if (_updateFeet == null) return;
             var step = _update.Step;
-            _updateName.Text = Program.AppName + " " + _update.Current;
+            _updateName.Text = Program.AppName + " " + (_update.Release?.Name ?? _update.Current);
             _updateWhat.Text = UpdateState();
-            _updateButton.Main = HasUpdate;
-            _updateButton.Word = HasUpdate ? Loc.S("Посмотреть", "View") : Loc.S("Проверить", "Check");
-            _updateButton.Usable = HasUpdate || _update.CanAsk;
-            _updateButton.Visibility = step == UpdateStep.Installing ? Visibility.Collapsed : Visibility.Visible;   // Hubby closes in a moment
+            _updateButton.Word = Loc.S("Проверить", "Check");
+            _updateButton.Usable = _update.CanAsk;
+            _updateButton.Visibility = HasUpdate ? Visibility.Collapsed : Visibility.Visible;
+            _sectionDot.Visibility = HasUpdate ? Visibility.Visible : Visibility.Collapsed;
             _askRest.IsEnabled = !_updateButton.Usable && !_update.Asking;
-            if (_update.Release is Release r)
+            // without a newer version the list is about this one, and is asked for only when somebody looks at it
+            if (HasUpdate || _page == _updatePage && _big == Big.Settings)
             {
                 _ = _update.LookUpChanges(Loc.Lang == "ru");
+                FillChanges();
+            }
+            if (_update.Release is Release r)
+            {
                 bool loading = step == UpdateStep.Loading, installing = step == UpdateStep.Installing;
-                _newName.Text = Program.AppName + " " + r.Name;
-                _newWhat.Text = step is UpdateStep.NotLoaded or UpdateStep.NotInstalled ? UpdateText(step, r, 0) : SizeText(_update.Current, r);
                 _goButton.Word = step is UpdateStep.NotLoaded or UpdateStep.NotInstalled ? Loc.S("Повторить", "Try again") : Loc.S("Обновить", "Update");
                 _laterButton.Word = Loc.S("Позже", "Later");
                 _stopButton.Word = Loc.S("Отменить", "Cancel");
@@ -339,20 +320,19 @@ namespace EdgeMixer
                 _stopButton.Visibility = _loadRail.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
                 _loadWhat.Text = loading || installing ? UpdateText(step, r, _update.Loaded) : "";
                 FillBar();
-                FillChanges();
-                if (step != _updateSaid && step is not (UpdateStep.None or UpdateStep.Offered)) Tell(_newName.Text + ": " + UpdateText(step, r, _update.Loaded));
+                if (step != _updateSaid && step is not (UpdateStep.None or UpdateStep.Offered)) Tell(_updateName.Text + ": " + UpdateText(step, r, _update.Loaded));
             }
-            else if (_subPage == _updatePage) PopPage();   // it is gone again
+            if (_page == _updatePage && _updateFeet.IsHitTestVisible != HasUpdate) ShowFeet(HasUpdate, false);
             _updateSaid = step;
             TellUpdate();
             Wake();
         }
 
-        /// <summary>What the first frame says under the version.</summary>
+        /// <summary>What stands under the version.</summary>
         string UpdateState()
         {
             if (_update.Release is Release r)
-                return _update.Step == UpdateStep.Offered ? string.Format(Loc.S("Доступна версия {0}", "Version {0} is available"), r.Name) : UpdateText(_update.Step, r, _update.Loaded);
+                return _update.Step is UpdateStep.NotLoaded or UpdateStep.NotInstalled ? UpdateText(_update.Step, r, 0) : SizeText(_update.Current, r);
             if (_update.Asking) return Loc.S("Проверяю", "Checking");
             if (_update.Failed) return Loc.S("Не проверено, нет соединения", "Not checked, no connection");
             if (_update.Checked is not DateTime at) return Loc.S("Ещё не проверялось", "Not checked yet");
@@ -382,6 +362,14 @@ namespace EdgeMixer
             if (!IsLoaded) return;   // the first look comes from WatchUpdates
             bool done = _update.JustUpdated, offer = _update.Step == UpdateStep.Offered && _update.Untold;
             if (!done && !offer) { _updateWait.Stop(); return; }
+            if (_rest && Stays && !_dropOut && !_dropBody && !Covered())
+            {
+                // the column is always there: the dot on the gear tells of a new version
+                if (offer) _update.Tell();
+                if (done) _update.Greeted();
+                _updateWait.Stop();
+                return;
+            }
             if (_expanded || _dropOut || _dropBody || _colW.Value > HandleW + 1 || Covered())
             {
                 if (offer && !done && _big == Big.Settings) { _update.Tell(); _updateWait.Stop(); }   // it is seen there
