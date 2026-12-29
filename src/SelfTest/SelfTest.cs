@@ -1974,6 +1974,17 @@ namespace EdgeMixer
             bool silent = told.Count == 3;
             _settings.BatteryAlerts = true;
             var before20 = told.ToList(); told.Clear();
+            // 0 % counts only when the next reading says so too
+            var zeroAt = new DateTime(2026, 1, 1); _zeroClock = () => zeroAt;
+            void Zero(int percent, DateTime? at = null) => WarnLow(new List<BatteryDevice> { new BatteryDevice { Name = "Ear", Percent = percent, At = at } });
+            Zero(64); Zero(0); zeroAt = zeroAt.AddSeconds(3); Zero(0); Zero(64); zeroAt = zeroAt.AddMinutes(2); Zero(0); bool zeroCalm = told.Count == 0;
+            zeroAt = zeroAt.AddMinutes(2); Zero(0); Zero(0); bool zeroSure = told.Count == 1 && told[0].EndsWith("— 0 %");
+            Zero(64); told.Clear();
+            Zero(0, zeroAt); zeroAt = zeroAt.AddMinutes(5); Zero(0, zeroAt.AddMinutes(-5)); zeroCalm &= told.Count == 0;   // one reading, shown again and again
+            Zero(0, zeroAt); zeroSure &= told.Count == 1; Zero(64); told.Clear();
+            Zero(0); Zero(19); zeroCalm &= told.Count == 1;   // the zero did not use up the warning at 20
+            Check("0 % is told only after a second reading of 0 in a row", zeroCalm && zeroSure);
+            _zeroClock = () => DateTime.UtcNow; _zero.Clear(); told.Clear();
             for (int left = 26; left >= 0; left--) for (int twice = 0; twice < 2; twice++) WarnLow(new List<BatteryDevice> { new BatteryDevice { Name = "Pen", Percent = left } });
             Check("a warning at 20, 10, 5 and 1 percent, once each: " + string.Join(", ", told), told.SequenceEqual(new[] { 20, 10, 5, 1 }.Select(l => "Pen — " + l + " %")));
             told.Clear(); told.AddRange(before20);

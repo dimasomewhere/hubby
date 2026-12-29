@@ -49,6 +49,34 @@ namespace EdgeMixer
         byte[] GetInput(byte number);
     }
 
+    /// <summary>Something that is looked at once and kept. If that fails (null), it is tried again, at first soon, then once a minute: a device that has
+    /// just been plugged in may not be ready yet.</summary>
+    internal sealed class Patient<T> where T : class
+    {
+        static readonly int[] Waits = { 2, 10, 60 };
+        static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
+        readonly Func<T> _look;
+        readonly Func<TimeSpan> _now;
+        T _value;
+        TimeSpan _next;
+        int _failed;
+
+        public Patient(Func<T> look, Func<TimeSpan> now = null) => (_look, _now) = (look, now ?? (() => Clock.Elapsed));
+
+        public T Value
+        {
+            get
+            {
+                lock (_look)
+                {
+                    if (_value == null && !(_now() < _next) && (_value = _look()) == null)
+                        _next = _now() + TimeSpan.FromSeconds(Waits[Math.Min(_failed++, Waits.Length - 1)]);
+                    return _value;
+                }
+            }
+        }
+    }
+
     /// <summary>What a device has said about its charge.</summary>
     internal sealed record HidCharge(int Percent, bool Charging, bool Off = false)
     {
@@ -77,6 +105,8 @@ namespace EdgeMixer
         public bool Quick;
         /// <summary>What was learned about this device before, kept as long as Hubby runs.</summary>
         public Dictionary<string, object> Memory = new Dictionary<string, object>();
+        /// <summary>When the conversation began, by the clock of the reader.</summary>
+        public DateTime Now;
         IHidPort _chosen;
 
         public ushort Product => Ports[0].Product;
@@ -386,7 +416,7 @@ namespace EdgeMixer
                     if (now - l.At > Hold + l.From.Model.Rest || !here.Any(d => d.Group == group || d.Id == l.From.Id)) continue;
                     var m = l.From.Model;
                     bool unplugged = m.Cable && here.All(d => d.Id != l.From.Id);
-                    res.Add((l.From, new BatteryDevice { Name = l.Charge.Name ?? l.From.Name, Kind = l.Charge.Kind ?? m.Kind, Vendor = m.Vendor.ToString("X4"), Percent = l.Charge.Percent, Charging = l.Charge.Charging && !unplugged }));
+                    res.Add((l.From, new BatteryDevice { Name = l.Charge.Name ?? l.From.Name, Kind = l.Charge.Kind ?? m.Kind, Vendor = m.Vendor.ToString("X4"), Percent = l.Charge.Percent, Charging = l.Charge.Charging && !unplugged, At = l.At }));
                 }
                 // a receiver that only knows its brand: a mouse of the brand that is on its cable is the one
                 bool Bare(Device d) => d.Model.ByTitle && !d.Model.Cable && d.Name == d.Model.Name && !d.Name.Contains(' ');
@@ -438,7 +468,7 @@ namespace EdgeMixer
         {
             var found = new List<HidCharge>();
             var m = d.Model;
-            using var talk = new HidTalk(d.Ports, m.Ask != null ? Answer : Whole, Pause) { Quick = Quick, Memory = _memory.GetOrAdd(d.Id, _ => new Dictionary<string, object>()) };
+            using var talk = new HidTalk(d.Ports, m.Ask != null ? Answer : Whole, Pause) { Quick = Quick, Now = Now(), Memory = _memory.GetOrAdd(d.Id, _ => new Dictionary<string, object>()) };
             try
             {
                 if (m.Many != null) foreach (var c in m.Many(talk)) found.Add(c);   // one by one: those before a failure stay
@@ -506,24 +536,32 @@ namespace EdgeMixer
             static Dictionary<string, HidPort> _seen = new Dictionary<string, HidPort>();
             sealed record Facts(HIDP_CAPS Caps, byte Strength, bool HasStrength, int Min, int Max);
             readonly string _path;
-            readonly Lazy<Facts> _about;
-            readonly Lazy<string> _title;
+            readonly Patient<Facts> _about;
+            readonly Patient<string> _title;
+            static readonly Facts Nothing = new Facts(new HIDP_CAPS(), 0, false, 0, 0);
+            Facts About => _about.Value ?? Nothing;
             public ushort Vendor { get; private init; }
             public ushort Product { get; private init; }
             public int Interface { get; private init; }
-            public ushort Page => _about.Value.Caps.UsagePage;
-            public ushort Usage => _about.Value.Caps.Usage;
-            public int In => _about.Value.Caps.InputReportByteLength;
-            public int Out => _about.Value.Caps.OutputReportByteLength;
-            public int Feature => _about.Value.Caps.FeatureReportByteLength;
+            public ushort Page => About.Caps.UsagePage;
+            public ushort Usage => About.Caps.Usage;
+            public int In => About.Caps.InputReportByteLength;
+            public int Out => About.Caps.OutputReportByteLength;
+            public int Feature => About.Caps.FeatureReportByteLength;
             public string Title => _title.Value;
             // over Bluetooth LE (its HID service is 1812) Windows reads the charge itself
-            public bool HasStrength => _about.Value.HasStrength && !_path.Contains("{00001812-", StringComparison.OrdinalIgnoreCase);
+            public bool HasStrength => About.HasStrength && !_path.Contains("{00001812-", StringComparison.OrdinalIgnoreCase);
 
-            HidPort(string path) { _path = path; _about = new Lazy<Facts>(Look); _title = new Lazy<string>(Called); }
+            HidPort(string path) { _path = path; _about = new Patient<Facts>(Look); _title = new Patient<string>(Called); }
 
             /// <summary>The same objects for the same paths, so that a device is looked at only once while it is connected.</summary>
             public static List<HidPort> All(List<string> paths)
+            {
+                lock (Listing) return Listed(paths);   // more than one source asks at once
+            }
+            static readonly object Listing = new object();
+
+            static List<HidPort> Listed(List<string> paths)
             {
                 var old = _seen;
                 var now = new Dictionary<string, HidPort>();
@@ -541,14 +579,15 @@ namespace EdgeMixer
                 return new HidPort(path) { Vendor = (ushort)Hex(m.Groups[1]), Product = (ushort)Hex(m.Groups[2]), Interface = Hex(m.Groups[3]) };
             }
 
+            /// <returns>Null if Windows did not let us look: that is tried again.</returns>
             Facts Look()
             {
                 var caps = new HIDP_CAPS();
                 using var h = CreateFileW(_path, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);   // access 0: allowed on everything, reads and writes nothing
-                if (h.IsInvalid || !HidD_GetPreparsedData(h, out var data)) return new Facts(caps, 0, false, 0, 0);
+                if (h.IsInvalid || !HidD_GetPreparsedData(h, out var data)) return null;
                 try
                 {
-                    HidP_GetCaps(data, ref caps);
+                    if (HidP_GetCaps(data, ref caps) != HidOk) return null;
                     ushort n = caps.NumberFeatureValueCaps;
                     var all = new byte[n * ValueCapsSize];
                     if (n > 0 && HidP_GetValueCaps(FeatureReport, all, ref n, data) == HidOk)
@@ -567,12 +606,12 @@ namespace EdgeMixer
             {
                 using var h = CreateFileW(_path, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
                 var sb = new StringBuilder(128);
-                return !h.IsInvalid && HidD_GetProductString(h, sb, sb.Capacity * 2) ? sb.ToString().Trim() : null;
+                return h.IsInvalid ? null : HidD_GetProductString(h, sb, sb.Capacity * 2) ? sb.ToString().Trim() : "";   // "": it has no name
             }
 
             public int? ReadStrength()
             {
-                var about = _about.Value;
+                var about = About;
                 using var h = CreateFileW(_path, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
                 if (h.IsInvalid || Feature == 0 || !HidD_GetPreparsedData(h, out var data)) return null;
                 try

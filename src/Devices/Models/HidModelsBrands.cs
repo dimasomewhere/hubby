@@ -210,7 +210,12 @@ namespace EdgeMixer
             return a[2] == 0xFF ? t.Gone() : Volts(a[4] << 8 | a[5], a[6] == 3, table);
         }
 
-        /// <summary>The features of HID++ 2.0: where the one for the charge is, is asked once and remembered.</summary>
+        /// <summary>Who is at one place of a receiver, the feature for its charge and where that is, and when it was asked.</summary>
+        sealed record PlusSlot(string Name, DeviceKind Kind, int Feature, byte Place, DateTime At);
+        /// <summary>After this time it is asked anew: another device may have been paired in its place.</summary>
+        static readonly TimeSpan PlusAgain = TimeSpan.FromMinutes(10);
+
+        /// <summary>The features of HID++ 2.0: where the one for the charge is, is asked now and then and remembered.</summary>
         static IEnumerable<HidCharge> HidPlusPlus(HidTalk t, bool receiver)
         {
             const byte me = 0x0C;   // comes back in the answers: other programs have other numbers
@@ -245,38 +250,57 @@ namespace EdgeMixer
                 return a != null && a[2] == feature && a.Length >= 20 ? a[4..20] : null;
             }
 
+            // who is there, and where its charge is. Sure: it has answered, also if it has no name or no charge
+            (PlusSlot, bool Sure) Meet(byte dev)
+            {
+                if (Call(dev, 0, 0, 0x00, 0x05) is not byte[] at) return (null, false);
+                if (at[0] == 0) return (null, true);
+                if (Call(dev, at[0], 0) is not byte[] length) return (null, false);
+                var said = new List<byte>();
+                bool whole = true;   // half a name is no sign of another device
+                while (said.Count < Math.Min((int)length[0], 48))
+                {
+                    if (Call(dev, at[0], 1, (byte)said.Count) is not byte[] part) { whole = false; break; }
+                    said.AddRange(part.Take(length[0] - said.Count));
+                }
+                string name = System.Text.Encoding.UTF8.GetString(said.ToArray()).Trim('\0', ' ');
+                if (name.Length == 0) return (null, false);
+                if (!name.StartsWith("Logitech", StringComparison.OrdinalIgnoreCase)) name = "Logitech " + name;
+                var kind = Call(dev, at[0], 2) is byte[] k ? k[0] switch { 0 or 2 => DeviceKind.Keyboard, 3 or 4 or 5 => DeviceKind.Mouse, 8 => DeviceKind.Headphones, _ => DeviceKind.Other } : DeviceKind.Other;
+                foreach (int id in new[] { 0x1004, 0x1000, 0x1001, 0x1F20 })
+                {
+                    if (Call(dev, 0, 0, (byte)(id >> 8), (byte)id) is not byte[] p) return (null, false);
+                    if (p[0] != 0) return (new PlusSlot(name, kind, id, p[0], t.Now), whole);
+                }
+                return (new PlusSlot(name, kind, 0, 0, t.Now), whole);
+            }
+
             foreach (byte dev in receiver ? new byte[] { 1, 2, 3, 4, 5, 6 } : new byte[] { 0xFF })
             {
                 if (t.Over) yield break;
                 mark++;
                 byte f = 0x10 | me;
                 var ping = Exchange(new byte[] { 0x10, dev, 0, f, 0, 0, mark }, x => x[1] == dev && (x[2] == 0 && x[3] == f && x[6] == mark || x[2] == 0x8F && x[3] == 0 && x[4] == f));
-                if (ping == null || ping[2] != 0) { if (ping != null) t.Away = true; continue; }   // asleep, nobody there, or of the time before features
-
-                string slot = "slot" + dev;
-                if (!t.Memory.TryGetValue(slot, out var known))
+                string at = "slot" + dev;
+                var known = t.Memory.TryGetValue(at, out var kept) ? (PlusSlot)kept : null;
+                if (ping == null || ping[2] != 0)   // asleep, nobody there, or of the time before features
                 {
-                    if (Call(dev, 0, 0, 0x00, 0x05) is not byte[] at || at[0] == 0) continue;
-                    if (Call(dev, at[0], 0) is not byte[] length) continue;
-                    var said = new List<byte>();
-                    while (said.Count < Math.Min((int)length[0], 48) && Call(dev, at[0], 1, (byte)said.Count) is byte[] part) said.AddRange(part.Take(length[0] - said.Count));
-                    string name = System.Text.Encoding.UTF8.GetString(said.ToArray()).Trim('\0', ' ');
-                    if (name.Length == 0) continue;
-                    if (!name.StartsWith("Logitech", StringComparison.OrdinalIgnoreCase)) name = "Logitech " + name;
-                    var kind = Call(dev, at[0], 2) is byte[] k ? k[0] switch { 0 or 2 => DeviceKind.Keyboard, 3 or 4 or 5 => DeviceKind.Mouse, 8 => DeviceKind.Headphones, _ => DeviceKind.Other } : DeviceKind.Other;
-                    int feature = 0; byte place = 0;
-                    bool heard = true;
-                    foreach (int id in new[] { 0x1004, 0x1000, 0x1001, 0x1F20 })
-                    {
-                        if (Call(dev, 0, 0, (byte)(id >> 8), (byte)id) is not byte[] p) { heard = false; break; }
-                        if (p[0] != 0) { (feature, place) = (id, p[0]); break; }
-                    }
-                    if (!heard) continue;
-                    t.Memory[slot] = known = (name, kind, feature, place);
+                    if (ping != null) t.Away = true;
+                    if (known != null) t.Memory[at] = known with { At = DateTime.MinValue };   // another one may come back
+                    continue;
                 }
-                var (called, what, battery, where) = ((string, DeviceKind, int, byte))known;
+
+                if (known == null || !(t.Now - known.At < PlusAgain))
+                {
+                    var (met, sure) = Meet(dev);
+                    if (known != null && sure && met?.Name != known.Name) yield return HidCharge.Gone with { Name = known.Name };   // it was paired with another one
+                    if (met != null && (sure || known == null)) t.Memory[at] = known = met;
+                    else if (sure) { t.Memory.Remove(at); continue; }
+                    else if (known == null) continue;   // otherwise what is known stays until it is heard
+                }
+                var (called, what, battery, where, _) = known;
                 if (battery == 0) { t.Away = true; continue; }   // it has a cable and nothing to charge
-                if (Call(dev, where, battery == 0x1004 ? (byte)1 : (byte)0) is not byte[] r) { t.Memory.Remove(slot); continue; }   // another device may be there now
+                if (Call(dev, where, battery == 0x1004 ? (byte)1 : (byte)0) is not byte[] r) { t.Memory[at] = known with { At = DateTime.MinValue }; continue; }   // another device may be there now
                 if (PlusLevel(battery, r) is HidCharge c) yield return c with { Name = called, Kind = what };
             }
         }

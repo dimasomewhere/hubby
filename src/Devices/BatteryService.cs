@@ -23,6 +23,8 @@ namespace EdgeMixer
         public bool Charging;
         /// <summary>The USB vendor ("046D") where the source knows it.</summary>
         public string Vendor;
+        /// <summary>When the device said so, where the source knows it: the same reading is shown more than once.</summary>
+        public DateTime? At;
         /// <summary>Shown instead of the bare percent when set (AirPods: left, right and case).</summary>
         public string Detail;
         /// <summary>Running out: painted red in the devices menu.</summary>
@@ -62,9 +64,9 @@ namespace EdgeMixer
     /// matched to the user's own paired headphones by model, and the strongest signal wins, so a neighbour's
     /// AirPods of another model are never picked up;</item>
     /// <item>Razer wireless devices, asked directly over HID with Razer's own report protocol (the one OpenRazer
-    /// documents) — works with or without Synapse;</item>
+    /// documents) — works with or without Synapse, see <see cref="RazerBattery"/>;</item>
     /// <item>mice, keyboards, headsets and gamepads of many brands from a list of models, asked over HID, see <see cref="HidBattery"/>;</item>
-    /// <item>the Logitech G435 on its receiver, in silence only, see <see cref="G435Receiver"/>;</item>
+    /// <item>the Logitech G435 on its receiver, on the older one in silence only, see <see cref="G435Receiver"/>;</item>
     /// <item>gamepads on the Xbox Wireless Adapter, through XInput.</item>
     /// </list>
     /// A device without a known way to read its level is not listed. The log names it when its maker is one of those in the lists.
@@ -82,7 +84,7 @@ namespace EdgeMixer
                 ("Own", () => { var o = OwnBattery(); return o != null ? new[] { o } : Array.Empty<BatteryDevice>(); }),
                 ("Devices", ConnectedDevices),
                 ("GHub", LogitechGHub),
-                ("Razer", RazerHid),
+                ("Razer", RazerDevices.Read),
                 ("Hid", Mice.Read),
                 ("Xbox", XboxPads),
                 ("Apple", AppleHeadphones),
@@ -332,7 +334,7 @@ namespace EdgeMixer
         static string Str(JsonElement e, string name) =>
             e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-        // ---- Razer (HID feature reports, the protocol OpenRazer documents) ----
+        // ---- HID ----
 
         [StructLayout(LayoutKind.Sequential)]
         struct SP_DEVICE_INTERFACE_DATA { public uint cbSize; public Guid InterfaceClassGuid; public uint Flags; public IntPtr Reserved; }
@@ -369,7 +371,6 @@ namespace EdgeMixer
         static extern SafeFileHandle CreateFileW(string path, uint access, uint share, IntPtr sec, uint disposition, uint flags, IntPtr template);
 
         const uint DIGCF_DEVICEINTERFACE = 0x10;
-        const int RazerReportLen = 91;   // report id 0 + 90-byte Razer report
 
         /// <summary>Paths of present HID interfaces whose path matches <paramref name="vid"/> ("vid_1532").</summary>
         static List<string> HidPaths(string vid)
@@ -400,68 +401,8 @@ namespace EdgeMixer
             return res;
         }
 
-        static List<BatteryDevice> RazerHid()
-        {
-            var res = new List<BatteryDevice>();
-            var seen = new HashSet<ushort>();
-            foreach (var path in HidPaths("vid_1532"))
-            {
-                // access 0: enough for feature reports, and allowed on mice and keyboards the system holds open
-                using var h = CreateFileW(path, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
-                if (h.IsInvalid) continue;
-                var attr = new HIDD_ATTRIBUTES { Size = (uint)Marshal.SizeOf<HIDD_ATTRIBUTES>() };
-                if (!HidD_GetAttributes(h, ref attr) || seen.Contains(attr.ProductID)) continue;
-                if (!HidD_GetPreparsedData(h, out var pp)) continue;
-                var caps = new HIDP_CAPS();
-                try { HidP_GetCaps(pp, ref caps); } finally { HidD_FreePreparsedData(pp); }
-                if (caps.FeatureReportByteLength != RazerReportLen) continue;   // not the control interface
-                int? level = RazerQuery(h, 0x07, 0x80);   // battery level, 0..255
-                if (level == null) continue;
-                int? charging = RazerQuery(h, 0x07, 0x84);
-                seen.Add(attr.ProductID);
-                var sb = new StringBuilder(128);
-                string name = HidD_GetProductString(h, sb, sb.Capacity * 2) ? sb.ToString().Trim() : "Razer";
-                name = name.Replace(" Dongle", "").Replace(" Receiver", "").Trim();
-                if (!name.StartsWith("Razer", StringComparison.OrdinalIgnoreCase)) name = "Razer " + name;
-                res.Add(new BatteryDevice
-                {
-                    Name = name,
-                    Vendor = "1532",
-                    Percent = (int)Math.Round(level.Value * 100 / 255.0),
-                    Charging = charging == 1,
-                    Kind = Guess(name, null, 0),
-                });
-            }
-            return res;
-        }
+        static readonly RazerBattery RazerDevices = new RazerBattery(HidPorts);
 
-        /// <summary>One Razer "get" command: 90-byte report (status, transaction id, packets, protocol, size,
-        /// class, id, 80 argument bytes, XOR checksum of bytes 2..87, reserved). The transaction id differs per
-        /// model, so the usual ones are tried in turn. Returns argument byte 1 of a successful answer.</summary>
-        static int? RazerQuery(SafeFileHandle h, byte cls, byte id)
-        {
-            foreach (byte tid in new byte[] { 0x1F, 0x3F, 0xFF, 0x9F })
-            {
-                var r = new byte[RazerReportLen];
-                // r[0] is the HID report id (0); the Razer report starts at r[1]
-                r[2] = tid; r[6] = 0x02; r[7] = cls; r[8] = id;
-                byte crc = 0;
-                for (int i = 3; i < 89; i++) crc ^= r[i];
-                r[89] = crc;
-                if (!HidD_SetFeature(h, r, r.Length)) continue;
-                for (int tries = 0; tries < 4; tries++)
-                {
-                    Thread.Sleep(25);
-                    var a = new byte[RazerReportLen];
-                    if (!HidD_GetFeature(h, a, a.Length)) break;
-                    byte status = a[1];
-                    if (status == 0x01) continue;          // busy: ask again
-                    if (status == 0x02 && a[7] == cls && a[8] == id) return a[10];   // success
-                    break;                                  // failed / not supported / timeout: next id
-                }
-            }
-            return null;
-        }
             // ---- AirPods / Beats (Apple BLE proximity-pairing advertisement) ----
 
         internal sealed class AppleReading

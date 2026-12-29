@@ -63,6 +63,22 @@ namespace EdgeMixer
             check("charge, Logitech: a mouse behind its receiver says its name and its charge", mouse.Read() == "Logitech G502 72" && mouse.Reader.Read()[0].Kind == DeviceKind.Mouse);
             int asked = mouse.Ports[1].Asked.Count;
             check("charge, Logitech: where its charge is, is asked once", mouse.After(61) == "Logitech G502 72" && mouse.Ports[1].Asked.Count == asked + 1);
+            // another device in the same place of the receiver
+            void Now(string ask, string answer) { var s = mouse.Ports[1].Script; s.RemoveAll(l => l.Ask == ask); if (answer != null) s.Insert(0, (ask, Long(answer, 20))); }
+            int Told() => mouse.Ports[1].Asked.Count;
+            Now("11 01 03 1C 00", "11 01 03 1C 47 33 30 35"); asked = Told();
+            string soon = mouse.After(61), later = mouse.After(480);
+            check("charge, Logitech: another mouse in the same place gets its own name within ten minutes, and the old one goes", soon == "Logitech G502 72" && later == "Logitech G305 72" && Told() > asked + 5);
+            Now("11 01 06 1C", null); Now("11 01 00 0C 10 04", "11 01 00 0C 07"); Now("11 01 07 1C", "11 01 07 1C 32 04 00");
+            mouse.After(61);
+            check("charge, Logitech: if its charge is not where it was, it is looked for anew", mouse.After(61) == "Logitech G305 50");
+            Now("11 01 00 0C 10 04", "11 01 00 0C 00"); foreach (string f in new[] { "10 00", "10 01", "1F 20" }) Now("11 01 00 0C " + f, "11 01 00 0C 00");
+            mouse.After(660); mouse.After(301);
+            string none = mouse.Read(); Now("11 01 00 0C 10 04", "11 01 00 0C 07");
+            check("charge, Logitech: one without a charge does not close the place for the next one", none == "" && mouse.After(660) == "Logitech G305 50");
+            Now("11 01 00 0C 00 05", null);
+            check("charge, Logitech: a question that is not answered does not lose what is known", mouse.After(660) == "Logitech G305 50" && mouse.After(61) == "Logitech G305 50");
+
             check("charge, Logitech: steps, full, voltage", HidBattery.PlusLevel(0x1004, new byte[] { 0, 4, 1 })?.ToString() == new HidCharge(50, true).ToString() && HidBattery.PlusLevel(0x1000, new byte[] { 0, 0, 3 })?.Percent == 100
                 && HidBattery.PlusLevel(0x1001, new byte[] { 0x0E, 0xE3, 0 })?.Percent == 50 && HidBattery.PlusLevel(0x1F20, new byte[] { 0x0E, 0xE3, 0 }) == null && HidBattery.PlusLevel(0x1000, new byte[] { 0, 0, 0 }) == null);
             check("charge, Logitech: a headset over the bridge of its receiver, and without it", One(logi, 0x0AF7, 0xFFA0, 1, 3, 64, ("51 05 00 00 06 00 03", "51 06 00 00 06 05 00 01"), ("51 0A 00 05 16 00 05 00 00 06 01 04", "51 0B 00 05 10 00 06 00 00 06 04 00 01"), ("51 08 00 05 16 00 03 00 04 06", "51 0B 00 05 10 00 06 00 04 06 55 55 01")).Read() == "Logitech G PRO X 2 LIGHTSPEED 85+"

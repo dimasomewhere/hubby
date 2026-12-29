@@ -233,6 +233,8 @@ namespace EdgeMixer
 
             CompXChecks(check);
             G435Checks(check);
+            RazerChecks(check);
+            LookChecks(check);
             BrandChecks(check);
             MiceAndBoardChecks(check);
             HeadsetAndPadChecks(check);

@@ -2687,6 +2687,7 @@ namespace EdgeMixer
             if (!_settings.BatteryAlerts) return;
             foreach (var d in list)
             {
+                if (Doubtful(d)) continue;
                 if (d.Charging || d.Percent > 25) { _warned.Remove(d.Name); continue; }
                 int level = LowLevels.FirstOrDefault(l => d.Percent <= l);
                 if (level == 0) continue;
@@ -2694,6 +2695,22 @@ namespace EdgeMixer
                 _warned[d.Name] = level;
                 Notify?.Invoke(d.Title + " — " + d.Percent + " %", LowText);
             }
+        }
+
+        readonly Dictionary<string, (DateTime? At, DateTime Seen, bool Sure)> _zero = new Dictionary<string, (DateTime?, DateTime, bool)>();
+        internal Func<DateTime> _zeroClock = () => DateTime.UtcNow;
+
+        /// <summary>0 % is more often a misreading than an empty battery, for example while a headset wakes up. It counts when the next reading says so too.
+        /// The same reading comes here many times: where its time is not known, a later minute is another one.</summary>
+        bool Doubtful(BatteryDevice d)
+        {
+            if (d.Percent != 0) { _zero.Remove(d.Name); return false; }
+            var now = _zeroClock();
+            if (!_zero.TryGetValue(d.Name, out var first)) { _zero[d.Name] = (d.At, now, false); return true; }
+            if (first.Sure) return false;
+            if (d.At != null ? d.At == first.At : now - first.Seen < TimeSpan.FromSeconds(50)) return true;
+            _zero[d.Name] = (d.At, now, true);
+            return false;
         }
 
         public static string LowText => Loc.S("Низкий заряд", "Low battery");
