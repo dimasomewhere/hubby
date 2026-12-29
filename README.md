@@ -86,11 +86,11 @@ Hubby also has:
 ## On your screen
 
 <p align="center">
-  <img src="docs/images/mixer-en.png" alt="The mixer with all apps" width="31%">
+  <img src="docs/images/animated/screen-mixer-en.webp" alt="The mixer with all apps" width="31%">
   &nbsp;
-  <img src="docs/images/player-en.png" alt="The player in the Hubby column" width="31%">
+  <img src="docs/images/animated/screen-player-en.webp" alt="The player in the Hubby column" width="31%">
   &nbsp;
-  <img src="docs/images/discord-en.png" alt="Volumes of people in a Discord voice channel" width="31%">
+  <img src="docs/images/animated/screen-discord-en.webp" alt="Volumes of people in a Discord voice channel" width="31%">
 </p>
 
 ## Installation
@@ -108,12 +108,12 @@ Hubby collects nothing: no accounts, ads or statistics. Your settings stay on yo
 
 ## Updates
 
-Since version 0.1.6.6 Hubby tells you about new versions itself. Open its settings and click Update: your settings are kept. You can turn the check off there too.
+Since version 0.1.6.6 Hubby tells you about new versions itself. Open its settings, read what has changed and click Update: your settings are kept. Check looks for a new version right away. You can turn the automatic check off there too.
 
 On an older version, download the new installer and run it. It finds the old version and updates it, your settings are kept.
 
 <p align="center">
-  <img src="docs/images/settings-en.png" alt="Hubby settings" width="40%">
+  <img src="docs/images/animated/update-en.webp" alt="Updating Hubby in its settings" width="50%">
 </p>
 
 ## Keyboard shortcuts

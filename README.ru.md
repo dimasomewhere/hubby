@@ -79,11 +79,11 @@ Hubby живёт у края экрана. В покое видна только
 ## Как это выглядит на экране
 
 <p align="center">
-  <img src="docs/images/mixer-ru.png" alt="Микшер со всеми приложениями" width="31%">
+  <img src="docs/images/animated/screen-mixer-ru.webp" alt="Микшер со всеми приложениями" width="31%">
   &nbsp;
-  <img src="docs/images/player-ru.png" alt="Плеер в колонке Hubby" width="31%">
+  <img src="docs/images/animated/screen-player-ru.webp" alt="Плеер в колонке Hubby" width="31%">
   &nbsp;
-  <img src="docs/images/discord-ru.png" alt="Громкость участников голосового канала Discord" width="31%">
+  <img src="docs/images/animated/screen-discord-ru.webp" alt="Громкость участников голосового канала Discord" width="31%">
 </p>
 
 ## Установка
@@ -101,12 +101,12 @@ Hubby не собирает данные: нет регистрации, рек�
 
 ## Обновления
 
-Начиная с версии 0.1.6.6 Hubby сам сообщает о новой версии. Откройте настройки и нажмите «Обновить»: настройки сохранятся. Проверку можно выключить там же.
+Начиная с версии 0.1.6.6 Hubby сам сообщает о новой версии. Откройте настройки, прочитайте, что изменилось, и нажмите «Обновить»: настройки сохранятся. Кнопка «Проверить» сразу ищет новую версию. Автоматическую проверку можно выключить там же.
 
 Если Hubby старше, скачайте новый установщик и запустите его. Он найдёт старую версию и обновит её, настройки сохранятся.
 
 <p align="center">
-  <img src="docs/images/settings-ru.png" alt="Настройки Hubby" width="40%">
+  <img src="docs/images/animated/update-ru.webp" alt="Обновление Hubby в настройках" width="50%">
 </p>
 
 ## Горячие клавиши
