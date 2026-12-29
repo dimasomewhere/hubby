@@ -45,7 +45,7 @@ namespace EdgeMixer
             Rect At(FrameworkElement el) => el.TransformToAncestor(_root).TransformBounds(new Rect(el.RenderSize));
             Point Mid(FrameworkElement el) { UpdateLayout(); var b = At(el); return new Point(b.X + b.Width / 2, b.Y + b.Height / 2); }
             void Go(FrameworkElement page) { OpenSection(page, false); run(3); UpdateLayout(); }
-            double height = _testH ?? 800; bool wasLeft = _settings.LeftEdge; string tongue = Loc.Lang; int theme = _settings.Theme; var clientsWere = _vpn.Clients.ToList(); var (web, copy) = (OpenWeb, CopyText);
+            double height = _testH ?? 800; bool wasLeft = _settings.LeftEdge; string tongue = Loc.Lang; int theme = _settings.Theme; var clientsWere = _vpn.Clients.ToList(); var hiddenWere = _settings.Hidden.ToList(); var (web, copy) = (OpenWeb, CopyText);
             var clients = new[] { "INCY", "Happ" }.Select(n => new VpnClient { Id = n.ToLowerInvariant(), Name = n, Adapters = Array.Empty<string>() }).ToList();
             try
             {
@@ -157,9 +157,18 @@ namespace EdgeMixer
                         foreach (var frame in Of<Border>(s.Page).Where(b => b.IsVisible && b.Background == Theme.Cell))
                         {
                             var box = At(frame); if (!Near(box.Left - from, 234, 0.1) || !Near(Edge - box.Right, 14, 0.1) || frame.CornerRadius.TopLeft != 14) wrong.Add($"{where} {s.En} frame {box.Left - from:0.0}");
-                            foreach (var t in Of<TextBlock>(frame).Where(t => t.IsVisible && t.Text.Length > 0)) if (!Rect.Inflate(box, 0.5, 0.5).Contains(At(t)) && !_hiddenCell.IsAncestorOf(t)) wrong.Add($"{where} {s.En} «{t.Text}» out of its frame");
+                            foreach (var t in Of<TextBlock>(frame).Where(t => t.IsVisible && t.Text.Length > 0)) if (!Rect.Inflate(box, 0.5, 0.5).Contains(At(t))) wrong.Add($"{where} {s.En} «{t.Text}» out of its frame");
                         }
                     }
+                    // the hidden apps, a screen of their own
+                    _settings.Hidden.Clear(); _settings.Hidden.AddRange(ManyHidden.Concat(ManyHidden.Select(m => m + " 2")).Select(m => new HiddenApp { Key = m, Name = m }));
+                    Go(_buttonsPage); OpenHidden(true, false); run(3); UpdateLayout();
+                    Rect list = At(_hiddenCell), way = At(_back), head = At(_title), note = At(_hiddenNote);
+                    bool turned = Loc.Rtl != atLeft;   // at the left edge everything is measured mirrored
+                    double lead = turned ? list.Right - way.Right : way.Left - list.Left, after = turned ? way.Left - head.Right : head.Left - way.Right;
+                    if (!Near(list.Left - from, 234, 0.1) || !Near(Edge - list.Right, 14, 0.1) || !Near(lead, 0, 0.1) || !Near(after, 10, 0.1) || note.Bottom > At(_pages).Bottom + 0.1 || !Near((list.Height - CellRowH / 2) % HiddenRowH, 0)) wrong.Add($"{where} hidden {lead:0.0} {after:0.0} {list.Height:0.0}");
+                    if (head.Width > SectionW - Dim.Button - Gap + 0.1 || Of<TextBlock>(_hiddenNav).Any(t => t.Text.Length == 0)) cut.Add(l + " hidden");
+                    _settings.Hidden.Clear(); OpenHidden(false, false);
                     if (Of<TrackedText>(_sc).Any(t => t.ActualWidth > t.MaxWidth)) wrong.Add(where + " title");
                     Go(_aboutPage); var ends = _links.Select(At).ToList(); if (ends.Max(b => b.Top) > ends.Min(b => b.Top) + 1) wrapped.Add(l); else if (!Near(ends.Max(b => b.Right) - ends.Min(b => b.Left), 400, 0.1)) wrong.Add(where + " buttons");
                     if (_links.Any(b => b.ActualWidth < b.Bare + 15.9)) cut.Add(l + " buttons");
@@ -193,6 +202,10 @@ namespace EdgeMixer
                     _testH = screen; Placement(); run(200); UpdateLayout(); Go(_aboutPage); bool ok = PanelH <= screen - 19.9 && _cardTop.Value >= 9.9 && _cardBottom.Value <= screen - 9.9;
                     ScrollOf(_aboutPage).ScrollToBottom(); _sideView.ScrollToBottom(); UpdateLayout();
                     ok &= At(_copyButton).Bottom <= At(_pages).Bottom + 0.5 && At(_sections[^1].Row).Bottom <= At(_sideView).Bottom + 0.5 && At(_sections[^1].Row).Top - At(_sections[^2].Row).Bottom > 7.9;
+                    foreach (string m in ManyHidden.Concat(ManyHidden.Select(m => m + " 2"))) _settings.Hidden.Add(new HiddenApp { Key = m, Name = m });
+                    Go(_buttonsPage); OpenHidden(true, false); run(3); UpdateLayout();
+                    ok &= At(_hiddenNote).Bottom <= At(_pages).Bottom + 0.1 && Near((_hiddenCell.ActualHeight - CellRowH / 2) % HiddenRowH, 0) && _hiddenCell.ActualHeight > HiddenRowH;
+                    _settings.Hidden.Clear(); OpenHidden(false, false);
                     check($"sections: a screen of {screen}: the window fits, the column and the section scroll to their ends", ok);
                 }
             }
@@ -200,6 +213,7 @@ namespace EdgeMixer
             {
                 (OpenWeb, CopyText) = (web, copy); EndKeys(); _settings.ShowAi = true;
                 _vpn.Tell(clientsWere, null, DateTime.Now); await BringAi(new List<AiService>());
+                _settings.Hidden.Clear(); _settings.Hidden.AddRange(hiddenWere);
                 OpenSection(_playerPage, false); OpenPanel(Big.None); Collapse(); _testH = height; _settings.LeftEdge = wasLeft; SetTheme(theme); SetLanguage(tongue); Placement(); run(300);
             }
         }

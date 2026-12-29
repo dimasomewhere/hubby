@@ -11,8 +11,8 @@ using System.Windows.Threading;
 
 namespace EdgeMixer
 {
-    /// <summary>The window of the settings: a column with the sections at the rounded side and the open section beside it. There are no pages inside pages:
-    /// one click opens any section. Every section has the same size, so the window never moves while they change places.</summary>
+    /// <summary>The window of the settings: a column with the sections at the rounded side and the open section beside it. One click opens any section.
+    /// Only the hidden apps are a screen of their own inside "Панель". Everything has the same size, so the window never moves while they change places.</summary>
     public sealed partial class OverlayWindow
     {
         // across: the edge of the panel, the column, the section, G to the edge of the screen. The round button stands under the section at either edge.
@@ -37,8 +37,12 @@ namespace EdgeMixer
         readonly List<Section> _sections = new List<Section>();
         /// <summary>The section on show; the one the user opened last, where the settings open again; the last one that is not "Обновления", where "Позже" leads.</summary>
         Section _at, _last, _lastOther;
-        FrameworkElement _page => _at?.Page;
-        FrameworkElement _playerPage, _discordPage, _aiPage, _buttonsPage, _themePage, _placePage, _alertsPage, _langPage, _aboutPage;
+        /// <summary>The hidden apps are open, in place of the section they belong to.</summary>
+        bool _inHidden;
+        FrameworkElement _page => _inHidden ? _hiddenPage : _at?.Page;
+        string PageName => _inHidden ? Loc.S("Скрытые приложения", "Hidden apps") : _at.Name;
+        FrameworkElement _playerPage, _discordPage, _aiPage, _buttonsPage, _themePage, _placePage, _alertsPage, _langPage, _aboutPage, _hiddenPage;
+        ABorder _back, _hiddenNav;
         Grid _side, _pages;
         ScrollViewer _sideView;
         TrackedText _settingsTitle;
@@ -87,13 +91,14 @@ namespace EdgeMixer
             _title = PageTitle();
             _titleOff = PageTitle();
             _titleOff.Opacity = 0;
-            Loc.Changed += () => _title.Text = _at.Name;
+            Loc.Changed += () => _title.Text = PageName;
             main.Children.Add(new Grid { ClipToBounds = true, Children = { _title, _titleOff } });
+            main.Children.Add(BuildBack());
             _pages = new Grid { ClipToBounds = true };
-            foreach (var s in _sections)
+            foreach (var page in _sections.Select(s => s.Page).Append(_hiddenPage = BuildHidden()))
             {
-                s.Page.Visibility = Visibility.Collapsed;
-                _pages.Children.Add(s.Page);
+                page.Visibility = Visibility.Collapsed;
+                _pages.Children.Add(page);
             }
             Grid.SetRow(_pages, 2);
             main.Children.Add(_pages);
@@ -203,33 +208,75 @@ namespace EdgeMixer
         {
             var to = _sections.First(s => s.Page == page);
             if (used) Remember(to);
-            if (to == _at) return;
+            if (to != _at || _inHidden) Turn(to, false, animate);
+        }
+
+        /// <summary>The hidden apps in place of "Панель", and back.</summary>
+        void OpenHidden(bool open, bool animate = true)
+        {
+            if (open == _inHidden || _at.Page != _buttonsPage) return;
+            Turn(_at, open, animate);
+            _cameFrom = open ? _hiddenRows.FirstOrDefault()?.Root : _hiddenNav;   // where the keyboard goes on
+        }
+
+        void Turn(Section to, bool hidden, bool animate)
+        {
             StopRecording();   // leaving the shortcuts while they wait for keys
-            var from = _at;
-            _at = to;
+            var from = _page;
+            (_at, _inHidden) = (to, hidden);
+            var page = _page;
             int gen = ++_navGen;
             (_title, _titleOff) = (_titleOff, _title);
-            _title.Text = to.Name;
-            foreach (var s in _sections)
+            _title.Text = PageName;
+            _title.Margin = new Thickness(hidden ? Dim.Button + Gap : 0, 0, 0, 0);
+            foreach (FrameworkElement p in _pages.Children)
             {
-                // of a section before these two nothing is left, also when it was still fading
-                bool drawn = s == to || animate && s == from;
-                if (!drawn || !animate) Settle(s.Page, s == to ? 1 : 0);
-                else if (s.Page.Visibility != Visibility.Visible) Settle(s.Page, 0);
-                s.Page.Visibility = drawn ? Visibility.Visible : Visibility.Collapsed;
-                s.Page.IsHitTestVisible = s == to;
-                PaintRow(s);
+                // of a page before these two nothing is left, also when it was still fading
+                bool drawn = p == page || animate && p == from;
+                if (!drawn || !animate) Settle(p, p == page ? 1 : 0);
+                else if (p.Visibility != Visibility.Visible) Settle(p, 0);
+                p.Visibility = drawn ? Visibility.Visible : Visibility.Collapsed;
+                p.IsHitTestVisible = p == page;
             }
+            foreach (var s in _sections) PaintRow(s);
+            _back.IsHitTestVisible = hidden;
+            if (hidden) _back.Visibility = Visibility.Visible;
             EnterSection(animate);
             if (animate)
             {
-                Fade(from.Page, 0, SectionOut, 0, () => { if (gen == _navGen) from.Page.Visibility = Visibility.Collapsed; });
+                Fade(from, 0, SectionOut, 0, () => { if (gen == _navGen) from.Visibility = Visibility.Collapsed; });
                 Fade(_titleOff, 0, SectionOut, 0);
-                Fade(to.Page, 1, SectionIn, SectionOut / 2);
+                Fade(page, 1, SectionIn, SectionOut / 2);
                 Fade(_title, 1, SectionIn, SectionOut / 2);
+                if (hidden) Fade(_back, 1, SectionIn, SectionOut / 2);
+                else Fade(_back, 0, SectionOut, 0, () => { if (!_inHidden) _back.Visibility = Visibility.Collapsed; });
             }
-            else { Settle(_title, 1); Settle(_titleOff, 0); }
+            else
+            {
+                Settle(_title, 1); Settle(_titleOff, 0); Settle(_back, hidden ? 1 : 0);
+                if (!hidden) _back.Visibility = Visibility.Collapsed;
+            }
             Wake();
+        }
+
+        /// <summary>The way back stands before the title and is as high as its row.</summary>
+        FrameworkElement BuildBack()
+        {
+            var sign = new VectorIcon(IconKind.RowChevron, ChevBox, Theme.Ink)
+            {
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 1, 0),
+                RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(90),
+            };
+            sign.ClearValue(FlowDirectionProperty);   // it points against the text, so it is mirrored with it
+            _back = new ABorder
+            {
+                Width = Dim.Button, Height = Dim.Button, CornerRadius = new CornerRadius(Dim.Button / 2), Background = Theme.Chip, Cursor = Cursors.Hand, Child = sign,
+                HorizontalAlignment = HorizontalAlignment.Left, Opacity = 0, IsHitTestVisible = false, Visibility = Visibility.Collapsed,
+            };
+            Ui.Click(_back, () => OpenHidden(false), Ui.Lights(_back, l => _back.Background = l == Lighting.Rest ? Theme.Chip : l == Lighting.Hover ? Theme.Keycap : Theme.Pressed(Theme.Keycap)));
+            Loc.Name(_back, "Назад", "Back");
+            Access.Of(_back).Round = Dim.Button;
+            return _back;
         }
 
         void Remember(Section s)
@@ -241,7 +288,7 @@ namespace EdgeMixer
         /// <summary>The open section as the settings and the computer have it now, from its top.</summary>
         void EnterSection(bool animate)
         {
-            if (_page == _buttonsPage) ResetHidden();
+            if (_inHidden) ResetHidden();
             else if (_page == _placePage) FillMonitors();
             else if (_page == _playerPage) FillBrowsers();
             OpenLanguages(false, false);
@@ -260,7 +307,7 @@ namespace EdgeMixer
             bool offer = _update.OpensSettings;
             if (offer) _update.SettingsOpened();
             var to = offer ? _sections[0] : _last;
-            if (to == _at) EnterSection(false);
+            if (to == _at && !_inHidden) EnterSection(false);
             else OpenSection(to.Page, false, used: false);
         }
 
