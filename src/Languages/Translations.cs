@@ -187,6 +187,7 @@ namespace EdgeMixer
             ["Left edge"] = new[] { "Linker Rand", "Borde izquierdo", "Bord gauche", "Bordo sinistro", "Borda esquerda", "الحافة اليسرى", "左边缘", "左端" },
             ["Monitor "] = new[] { "Monitor ", "Monitor ", "Écran ", "Monitor ", "Monitor ", "الشاشة ", "显示器 ", "ディスプレイ " },
             [", main"] = new[] { ", Hauptmonitor", ", principal", ", principal", ", principale", ", principal", "، الرئيسية", "，主显示器", "、メイン" },
+            ["Animations"] = new[] { "Animationen", "Animaciones", "Animations", "Animazioni", "Animações", "الحركات", "动画", "アニメーション" },
             ["Show player"] = new[] { "Player anzeigen", "Mostrar el reproductor", "Afficher le lecteur", "Mostra lettore", "Mostrar player", "إظهار المشغل", "显示播放器", "プレーヤーを表示" },
             ["Open by touching the edge"] = new[] { "Öffnen durch Berühren des Rands", "Abrir al tocar el borde", "Ouvrir en touchant le bord", "Apri toccando il bordo", "Abrir ao tocar a borda", "الفتح بلمس الحافة", "触碰边缘时打开", "端に触れて開く" },
             ["Point at any spot on the chosen edge"] = new[] { "Zeige auf eine beliebige Stelle des gewählten Rands", "Apunta a cualquier punto del borde elegido", "Pointez n’importe où sur le bord choisi", "Punta un punto qualsiasi del bordo scelto", "Aponte para qualquer ponto da borda escolhida", "أشر إلى أي موضع على الحافة المختارة", "将鼠标指针移到所选边缘的任意位置", "選んだ端の好きな位置にポインターを合わせます" },

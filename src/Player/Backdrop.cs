@@ -228,6 +228,8 @@ namespace EdgeMixer
         double? _since;
         /// <summary>For the self-test: the wait for the next gradient begins anew, by the clock of now.</summary>
         internal void WaitAnew() => _since = null;
+        /// <summary>"Анимации" is off: it stands as it is now, opens the same each time, and a new cover changes its colours at once. A change of colours that has begun comes to its end.</summary>
+        public bool Still { get; set; }
         /// <summary>For measuring the load without it.</summary>
         internal bool TestOff;
         internal int Drawn { get; private set; }
@@ -261,17 +263,18 @@ namespace EdgeMixer
             double to = wanted && !Theme.HighContrast ? 1 : 0;
             if (TestOff) visible = false;
             Alternate(visible && _wasVisible);
-            if (visible && !_wasVisible) NewShore();
+            if (visible && !_wasVisible && !(Still && _laid)) NewShore();
             _wasVisible = visible;
             if (!visible) _shown.Snap(to);
             else if (_shown.Target != to) _shown.Go(to, 380, curve: Curve.Gentle, always: true);
             bool moving = _shown.Step(dt);
             if (!visible || _shown.Value <= 0 || !(Width > 0)) return moving;
-            if (!Spring.Reduced) _time += dt;
-            if (_before != null && !_flow.Step(dt)) _before = null;
+            bool still = Still || Spring.Reduced;
+            if (!still) _time += dt;
+            if (_before != null && !_flow.Step(dt)) { _before = null; _drawnTheme = -1; }   // the last picture has the new colours alone
             _sinceDrawn += dt;
             bool changed = _bitmap == null || _bitmap.PixelHeight != Rows || _drawnTheme != Theme.Current;
-            if (changed || !Spring.Reduced && _sinceDrawn >= 1 / (Fps + 1)) Draw();
+            if (changed || (!still || _before != null) && _sinceDrawn >= 1 / (Fps + 1)) Draw();
             return moving;
         }
 
@@ -284,7 +287,7 @@ namespace EdgeMixer
             _worn = cover;
             _since = null;
             var to = cover == null ? Any(GradientRecipe.All.Where(r => r.Move == Recipe.Move)) : GradientRecipe.FromCover(cover, Recipe.Move);
-            bool seen = _wasVisible && _shown.Value > 0 && !Spring.Reduced;
+            bool seen = _wasVisible && _shown.Value > 0 && !Spring.Reduced && !Still;
             // a track skipped while the colours still flow: on from what is seen now
             _before = seen ? Seen() : null;
             Recipe = to;
@@ -301,6 +304,7 @@ namespace EdgeMixer
         /// <param name="seen">it flows over; otherwise, on a closed card, it is simply another one</param>
         void Alternate(bool seen)
         {
+            if (Still) { _since = null; return; }   // once it moves again, the wait begins anew
             double now = Clock();
             _since ??= now;
             if (now - _since < Stay || seen && Spring.Reduced) return;
@@ -342,7 +346,8 @@ namespace EdgeMixer
 
         readonly double[] _shore = new double[4];
         static readonly Random Chance = new Random();
-        void NewShore() { for (int i = 0; i < _shore.Length; i++) _shore[i] = Chance.NextDouble() * 2 * Math.PI; }
+        bool _laid;
+        void NewShore() { _laid = true; for (int i = 0; i < _shore.Length; i++) _shore[i] = Chance.NextDouble() * 2 * Math.PI; }
 
         /// <summary>Where the gradient ends at this height and over what width it dissolves, both in shares of the card. Not a
         /// straight line: waves of different lengths that wander with the loop, laid anew each time the card opens.</summary>

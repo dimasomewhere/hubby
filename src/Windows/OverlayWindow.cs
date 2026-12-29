@@ -1210,6 +1210,7 @@ namespace EdgeMixer
             foreach (var (el, name) in _outputNames) moving |= name.Step(dt, _keys && _focus == el);
             if (_hcTitleRun != null) moving |= _hcTitleRun.Step(dt, _keys && _focus == _hcTitleBtn);
             _playerCard.Open = _expanded && (_extra == Extra.Player || _hovered != null && PlaysIn(_hovered.App));
+            _playerCard.Backdrop.Still = !_settings.PlayerAnimations;
             moving |= _playerCard.Step(dt, _expanded && !PanelOpen && _colW.Value > Dim.ColW - 1);
             moving |= _playerCard.Backdrop.Step(dt, _playerCard.Visibility == Visibility.Visible, _playerCard.Track != null);
             moving |= StepPlayerMenu(dt);
@@ -1225,7 +1226,7 @@ namespace EdgeMixer
                 moving |= it.StepBadges(dt, _solo.Is(it.App), track != null);
                 if (track == null) continue;
                 moving |= it.StepMarks(dt, track.Playing, it == _ringUnder && track.CanToggle);
-                if (_expanded && !_rest && !PanelOpen && track.Playing && !Spring.Reduced) it.Bars.Run(dt);
+                if (_expanded && !_rest && !PanelOpen && track.Playing && !Spring.Reduced && _settings.PlayerAnimations) it.Bars.Run(dt);
             }
             moving |= _playerOff.Step(dt);
             moving |= _playerIn.Step(dt);
@@ -2902,6 +2903,7 @@ namespace EdgeMixer
             FillBrowsers();
             StackPanel shown = new StackPanel(), look = new StackPanel();
             AddToggle(shown, "Отображать плеер", "Show player", () => _settings.ShowPlayer, SetPlayerShown);
+            AddToggle(look, "Анимации", "Animations", () => _settings.PlayerAnimations, on => { _settings.PlayerAnimations = on; Wake(); });
             AddToggle(look, "Адаптивные цвета", "Adaptive colors", () => _settings.CoverColors, on => { _settings.CoverColors = on; WearCover(); });
             return new Border { Background = Theme.Page, Child = Ui.Scroll(new StackPanel { Background = Brushes.Transparent, Children =
             {

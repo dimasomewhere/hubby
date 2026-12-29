@@ -137,6 +137,9 @@ namespace EdgeMixer
             IsHitTestVisible = false;
         }
 
+        /// <summary>For the self-test: how far the bars have danced.</summary>
+        internal double Wave => _wave;
+
         public void Run(double dt)
         {
             _wave += dt;
@@ -380,7 +383,7 @@ namespace EdgeMixer
         readonly Spring _vol = new Spring(0, 420, 38, 0.0005);
         readonly Tween _mute = new Tween(0);
         readonly Glyph _cardPlay, _cardPause, _btnPlay, _btnPause;
-        readonly DancingBars _bars = new DancingBars(4, 3, 5, 4, 13, 26, Theme.Ink);
+        internal readonly DancingBars _bars = new DancingBars(4, 3, 5, 4, 13, 26, Theme.Ink);
         readonly ChargeArc _arc;
         readonly SolidColorBrush _arcBrush = new SolidColorBrush();
         (Track, AudioApp)? _pending;
@@ -640,7 +643,7 @@ namespace EdgeMixer
             bool moving = _tall.Step(dt) | _time.Step(dt) | _vol.Step(dt) | _mute.Step(dt) | _change.Step(dt) | _playing.Step(dt) | _pointed.Step(dt) | VolIcon.Step(dt);
             foreach (var b in new[] { _prev, _play, _next, _infoBtn }) moving |= b.Step(dt);
             if (_visible) moving |= _info.Step(dt);
-            if (shown && Track?.Playing == true && _pointed.Value < 0.99 && !Spring.Reduced) _bars.Run(dt);
+            if (shown && Track?.Playing == true && _pointed.Value < 0.99 && !Spring.Reduced && !Backdrop.Still) _bars.Run(dt);
             Paint();
             return moving;
         }
