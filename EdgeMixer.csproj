@@ -12,6 +12,8 @@
     <!-- the file and the process; the project and the folder of the settings keep the first name, EdgeMixer -->
     <AssemblyName>Hubby</AssemblyName>
     <RootNamespace>EdgeMixer</RootNamespace>
+    <!-- the blur under the glass theme talks to the composition of Windows directly (GlassPane.cs) -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>src\App\app.manifest</ApplicationManifest>
     <ApplicationIcon>src\App\app.ico</ApplicationIcon>
     <Version>0.1.9.1</Version>
