@@ -8,7 +8,7 @@
 - Each person in a Discord voice channel has a mute button. It mutes them only for you
 - A wave of light runs along the folded handle every 7 seconds. You can turn it off or pick its colour in Settings → Theme
 - Battery level is shown for many more mice, keyboards, headphones and gamepads. We could not test these models on real devices, so tell us if something is wrong
-- Battery level of the Logitech G435 through its receiver, also not tested on a real headset. It is read only while the headset has been silent for a while
+- Battery level of the Logitech G435 through its receiver, also not tested on a real headset. To read it, Hubby puts the receiver into firmware mode for about a second. This happens only after the headset has been silent for a while, and at most once every 15 minutes. There is a small risk of a failure, and there is no separate switch for it yet
 - If the app that is playing is hidden, its player has a menu with "Show in panel again"
 
 ### Changed
