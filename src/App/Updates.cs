@@ -51,8 +51,10 @@ namespace EdgeMixer
             public string Told { get; set; }
             /// <summary>The version whose installer was started.</summary>
             public string Installing { get; set; }
-            /// <summary>The version "Позже" was pressed for: the settings no longer open on it.</summary>
+            /// <summary>The version "Позже" was pressed for: the settings do not open on it.</summary>
             public string Later { get; set; }
+            /// <summary>The version the settings have opened on by themselves.</summary>
+            public string Opened { get; set; }
         }
 
         readonly HttpClient _http;
@@ -209,17 +211,24 @@ namespace EdgeMixer
 
         // ---- what is new ----
 
-        /// <summary>The newer versions and what they brought; null until that is known, empty if it cannot be found out.</summary>
+        /// <summary>The newer versions and what they brought, or without a newer one this version alone; null until that is known, empty if it cannot be found out.</summary>
         public IReadOnlyList<ChangesOf> Changes { get; private set; }
         (string Tag, bool Russian) _changesFor;
         bool _changesAsked, _changesOwed;   // the question is on its way; there was no network for it
         DateTime? _changesAt;
 
+        /// <summary>What this version brought is asked for only if the user lets Hubby ask GitHub, or has just asked by hand.</summary>
+        public bool MayLookUp => Release != null || _on || _handAt != null;
+        /// <summary>Where the list of changes is on GitHub. A version that was never published has no page of its own.</summary>
+        public string ChangesPage => Release?.Page ?? "https://github.com/" + Repository + "/releases" + (_ownMissing ? "" : "/tag/v" + Current);
+        bool _ownMissing;
+
         /// <summary>Asks for the list of changes in the language of the interface, once for each version; without a network again after a minute.</summary>
         public async Task LookUpChanges(bool russian)
         {
-            if (Release is not Release r) return;
-            var want = (r.Tag, russian);
+            if (!MayLookUp) return;
+            var r = Release;
+            var want = (r?.Tag ?? "v" + Current, russian);
             if (want != _changesFor) Changes = null;
             else if (_changesAsked || !_changesOwed || !Past(_changesAt, Minute)) return;
             _changesFor = want;
@@ -228,7 +237,7 @@ namespace EdgeMixer
             bool owed = false;
             try
             {
-                using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/contents/{(russian ? "CHANGELOG.ru.md" : "CHANGELOG.md")}?ref={r.Tag}");
+                using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/contents/{(russian ? "CHANGELOG.ru.md" : "CHANGELOG.md")}?ref={want.Item1}");
                 request.Headers.Accept.ParseAdd("application/vnd.github.raw+json");
                 using var answer = await _http.SendAsync(request);
                 if (answer.StatusCode != HttpStatusCode.NotFound)
@@ -236,13 +245,15 @@ namespace EdgeMixer
                     answer.EnsureSuccessStatusCode();
                     if (answer.RequestMessage?.RequestUri is Uri end && (end.Scheme != Uri.UriSchemeHttps || end.Host != "api.github.com")) throw new InvalidDataException("another host");
                     string text = await answer.Content.ReadAsStringAsync();
-                    list = Changelog.Read(text, _current, r.Version);
+                    list = r != null ? Changelog.Read(text, _current, r.Version) : Changelog.Read(text, new Version(0, 0, 0, 0), _current).Where(v => v.Version == _current).ToList();
                 }
+                else if (r == null) _ownMissing = true;
             }
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException) { owed = true; }
             catch (Exception ex) { Log.Error("Updates.Changes", ex); }
             if (want != _changesFor) return;   // meanwhile another version or language was asked for
-            if (list == null || list.Count == 0)
+            if (r == null) list ??= new List<ChangesOf>();
+            else if (list == null || list.Count == 0)
             {
                 try { list = Changelog.ReadBody(r.Body, r.Version); }
                 catch (Exception ex) { list = new List<ChangesOf>(); Log.Error("Updates.Body", ex); }
@@ -254,7 +265,11 @@ namespace EdgeMixer
             Changed?.Invoke();
         }
 
-        /// <summary>"Позже": the settings open on their first page again, until the next version.</summary>
+        /// <summary>A newer version is there that the settings have not opened on yet. They do so once.</summary>
+        public bool OpensSettings => Release != null && !Postponed && _kept.Opened != Release.Name;
+        public void SettingsOpened() { if (Release == null) return; _kept.Opened = Release.Name; Save(); }
+
+        /// <summary>"Позже": the settings open where the user was last again, until the next version.</summary>
         public void Postpone() { if (Release == null) return; _kept.Later = Release.Name; Save(); Changed?.Invoke(); }
         public bool Postponed => Release != null && _kept.Later == Release.Name;
 
