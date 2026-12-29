@@ -13,10 +13,10 @@
 
 ```powershell
 dotnet build EdgeMixer.csproj -c Release
-.\bin\Release\net10.0-windows10.0.19041.0\EdgeMixer.exe
+.\bin\Release\net10.0-windows10.0.19041.0\Hubby.exe
 ```
 
-Проект и файл программы называются EdgeMixer: это прежнее имя Hubby, от него зависят настройки и автозапуск.
+Проект называется EdgeMixer: это прежнее имя Hubby. Его сохранили папка настроек и запись автозапуска. Файл программы с версии 0.1.9 называется `Hubby.exe`.
 Предупреждение WFO0003 при сборке известно, это не ошибка.
 
 Настройки и журнал лежат в `%APPDATA%\EdgeMixer`. Своя сборка берёт те же настройки, что и установленный Hubby.
@@ -25,11 +25,11 @@ dotnet build EdgeMixer.csproj -c Release
 ## Самопроверка
 
 ```powershell
-Start-Process .\bin\Release\net10.0-windows10.0.19041.0\EdgeMixer.exe '--self-test', "$PWD\report.txt" -Wait
+Start-Process .\bin\Release\net10.0-windows10.0.19041.0\Hubby.exe '--self-test', "$PWD\report.txt" -Wait
 Select-String -Path report.txt -Pattern '^FAIL'
 ```
 
-В отчёте каждая строка начинается с `ok` или `FAIL`. Проверка идёт около минуты на выдуманных приложениях и устройствах. Не двигайте в это время мышь.
+В отчёте каждая строка начинается с `ok` или `FAIL`. Проверка идёт около двух минут на выдуманных приложениях и устройствах. Не двигайте в это время мышь.
 
 ## Установщик
 
@@ -66,11 +66,11 @@ Client Secret не нужен. Пока Discord не одобрил прилож
 **You need** Windows 10 (build 19041) or newer, x64, the [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) and, for the installer only, [Inno Setup 7](https://jrsoftware.org/isdl.php). The first build downloads packages from NuGet.
 
 ```powershell
-# the program (EdgeMixer is the former name of Hubby; the warning WFO0003 is known)
+# the program (EdgeMixer is the former name of Hubby; the program file is Hubby.exe since 0.1.9; the warning WFO0003 is known)
 dotnet build EdgeMixer.csproj -c Release
 
-# the self-test, about a minute: every line of the report starts with ok or FAIL
-Start-Process .\bin\Release\net10.0-windows10.0.19041.0\EdgeMixer.exe '--self-test', "$PWD\report.txt" -Wait
+# the self-test, about two minutes: every line of the report starts with ok or FAIL
+Start-Process .\bin\Release\net10.0-windows10.0.19041.0\Hubby.exe '--self-test', "$PWD\report.txt" -Wait
 Select-String -Path report.txt -Pattern '^FAIL'
 
 # the installer; add -Inno or -Dotnet if the tools are not found
