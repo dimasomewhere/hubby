@@ -258,7 +258,7 @@ namespace EdgeMixer
             /// <summary>How much it grows under the pointer.</summary>
             public double Grow;
 
-            public Btn(double size, double reach, double cx, Action click, Func<bool> enabled)
+            public Btn(double size, double reach, double cx, Action click, Func<bool> enabled, Action<Lighting> paint = null)
             {
                 // a little more room to hit than is drawn
                 Root = new AGrid { Width = size + 2 * reach, Height = size + 2 * reach, Background = Brushes.Transparent, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = _scale };
@@ -268,7 +268,12 @@ namespace EdgeMixer
                 Root.MouseLeave += (_, __) => Hover.Go(0, 260, always: true);
                 Access.Add(Root).Enabled = enabled;
                 Access.Of(Root).Round = size;
-                Ui.Click(Root, () => { if (enabled()) click(); }, down => { if (!down || enabled()) Press.Go(down ? 1 : 0, down ? 90 : 200); });
+                var lights = paint == null ? null : Ui.Lights(Root, paint, enabled);
+                Ui.Click(Root, () => { if (enabled()) click(); }, down =>
+                {
+                    if (!down || enabled()) Press.Go(down ? 1 : 0, down ? 90 : 200);
+                    lights?.Invoke(down);
+                });
             }
 
             /// <summary>The pointer becomes a hand only where a click does something.</summary>
@@ -336,13 +341,31 @@ namespace EdgeMixer
         /// <summary>Taller by this much than without a cover.</summary>
         public double Tall => _tall.Value;
         /// <summary>The height now. It changes smoothly between a track with a cover and one without.</summary>
-        public double FullH => CardH + _tall.Value;
+        public double FullH => CardH + Lower;
+        /// <summary>How much the time takes between the track and the buttons: the gap to the line, the line, the gap to the
+        /// digits, the digits. The gap under them was there before.</summary>
+        public const double TimeH = 41;
+        const double TimeGap = 16, DigitsGap = 12;
+        readonly Tween _time = new Tween(0);
+        /// <summary>The buttons and the volume are this much lower than without a cover and a time.</summary>
+        public double Lower => _tall.Value + _time.Value;
+        /// <summary>The place in the track; there is none if the app does not tell the time or does not let it be changed.</summary>
+        public readonly MiniSlider Seek = new MiniSlider(Colors.White) { Width = CardW - Pad - PadR, Height = SliderH + 4, Inside = true };
+        /// <summary>A place in the track was chosen.</summary>
+        public event Action<Track, TimeSpan> SeekTo;
+        readonly Canvas _timeRow = new Canvas { FlowDirection = FlowDirection.LeftToRight };   // time runs from left to right in every language
+        readonly TranslateTransform _timeY = new TranslateTransform();
+        readonly TextBlock _passed = Digits(), _whole = Digits();
+        /// <summary>For the self-test: what has passed, and the whole length.</summary>
+        internal (TextBlock Passed, TextBlock Whole) Times => (_passed, _whole);
+        static TextBlock Digits() => Ui.T("", Ui.FsFootnote, Theme.ArtText2, FontWeights.Normal);
         readonly Tween _tall = new Tween(0);
         /// <summary>The buttons and the slider: they move down to make room for a cover.</summary>
         readonly Canvas _low = new Canvas();
         readonly TranslateTransform _lowY = new TranslateTransform();
 
         readonly Border _infoHover;
+        public (FrameworkElement Button, Border Lit) SongArea => (_infoBtn.Root, _infoHover);   // for the self-test
         readonly Border _emptyTrack;
         readonly Btn _prev, _play, _next, _infoBtn;
         readonly SolidColorBrush _prevInk = new SolidColorBrush(), _nextInk = new SolidColorBrush();
@@ -387,12 +410,17 @@ namespace EdgeMixer
             Background = Brushes.Transparent;
 
             // the track: a click shows where it plays
-            _infoHover = new Border { Width = CardW - Pad - PadR + 12, Height = Icon + 12, CornerRadius = new CornerRadius(12), Background = Theme.Chip, IsHitTestVisible = false, Opacity = 0 };
+            _infoHover = new Border { Width = CardW - Pad - PadR + 12, Height = Icon + 12, CornerRadius = new CornerRadius(12), Background = Theme.Veil, IsHitTestVisible = false, Opacity = 0 };
             SetLeft(_infoHover, Pad - 6);
             SetTop(_infoHover, Pad - 6);
             Children.Add(_infoHover);
             Children.Add(_info);
-            _infoBtn = new Btn(0, 0, 0, () => OpenSource?.Invoke(), () => Track != null && App != null);
+            _infoBtn = new Btn(0, 0, 0, () => OpenSource?.Invoke(), () => Track != null && App != null, l =>
+            {
+                _infoHover.Background = l == Lighting.Pressed ? Theme.VeilPress : Theme.Veil;
+                double to = l == Lighting.Rest ? 0 : 1;   // held and dragged out it goes out too
+                if (_infoBtn.Hover.Target != to) _infoBtn.Hover.Go(to, to == 1 ? 180 : 260, always: true);
+            });
             _infoBtn.Root.Width = _infoHover.Width;
             _infoBtn.Root.Height = _infoHover.Height;
             SetLeft(_infoBtn.Root, Pad - 6);
@@ -413,6 +441,37 @@ namespace EdgeMixer
             _low.RenderTransform = _lowY;
             Children.Add(_low);
             foreach (var b in new[] { _prev, _play, _next }) _low.Children.Add(b.Root);
+
+            // the time of the track: the line over the whole width, under it what has passed and how long it is
+            _timeRow.RenderTransform = _timeY;
+            Children.Add(_timeRow);
+            double lineY = Pad + Icon + TimeGap;
+            SetLeft(Seek, Pad);
+            SetTop(Seek, lineY + MiniSlider.Line / 2 - Seek.Height / 2);
+            _timeRow.Children.Add(Seek);
+            foreach (var d in new[] { _passed, _whole })
+            {
+                d.IsHitTestVisible = false;
+                SetTop(d, lineY + MiniSlider.Line + DigitsGap - (d.FontFamily.Baseline * d.FontSize - Ui.CapHeight(d)));
+                _timeRow.Children.Add(d);
+            }
+            SetLeft(_passed, Pad);
+            _whole.Width = 80;
+            _whole.TextAlignment = TextAlignment.Right;
+            SetLeft(_whole, CardW - PadR - _whole.Width);
+            Loc.Name(Seek, "Перемотка", "Seek");
+            Access.Of(Seek).Name = () => Loc.S("Перемотка", "Seek") + ": " + _passed.Text + " / " + _whole.Text;
+            Seek.ValueChanged += _ => PaintTime();
+            Seek.Chosen += v =>
+            {
+                if (Track?.Timed != true) return;
+                // the next track has begun while the slider was held: the place was meant for the one before
+                if (_pending is var (next, _) && (next?.Title != Track.Title || next?.Artist != Track.Artist || next?.Source != Track.Source)) return;
+                var to = v * Track.Duration;
+                _pending = null;
+                Track = Track.Moved(to);
+                SeekTo?.Invoke(Track, to);
+            };
 
             // nothing plays: the line without a knob
             _emptyTrack = new Border { Width = CardW - Pad - PadR, Height = 4, CornerRadius = new CornerRadius(2), Background = Theme.Rail };
@@ -486,7 +545,7 @@ namespace EdgeMixer
             Paint();
         }
 
-        void Wheel(object sender, MouseWheelEventArgs e)
+        public void Wheel(object sender, MouseWheelEventArgs e)
         {
             e.Handled = true;
             if (App == null) return;
@@ -511,7 +570,7 @@ namespace EdgeMixer
         }
 
         /// <summary>The volume is being dragged: the player stays with its app, a new track waits for the release.</summary>
-        public bool Held => Slider.Dragging || (_pressed && App != null);
+        public bool Held => Slider.Dragging || Seek.Choosing || (_pressed && App != null);
 
         /// <summary>Long names run only while the card is open, from the start each time it opens.</summary>
         public bool Open
@@ -524,12 +583,13 @@ namespace EdgeMixer
             set { double to = value && Track?.CanToggle != false ? 1 : 0; if (_pointed.Target != to) _pointed.Go(to, to == 1 ? 200 : 280, curve: Curve.Gentle, always: true); }
         }
 
-        public void Show(Track t, AudioApp a)
+        /// <param name="turns">it has just gone from its own card into that of an app, or back</param>
+        public void Show(Track t, AudioApp a, bool turns = false)
         {
             if (Held) { _pending = (t, a); return; }
             bool other = t?.Title != Track?.Title || t?.Artist != Track?.Artist || t?.Source != Track?.Source || !ReferenceEquals(t?.Cover, Track?.Cover) || a != App;
             if (a != App) { _vol.Snap(a?.Volume ?? 0); _mute.Snap(a?.Mute == true ? 1 : 0); }
-            bool next = a != App && _merged;   // the card of another app: nothing glides over from the one before
+            bool next = a != App && (_merged || turns);   // the card of another app: nothing glides over from the one before
             Track = t;
             App = a;
             if (other) Change();
@@ -542,6 +602,9 @@ namespace EdgeMixer
             // some apps name the track first and hand over its cover a moment later: the card waits before it gets lower
             double tall = t?.Cover != null ? CoverMore : 0;
             if (_tall.Target != tall) _tall.Go(tall, 280, tall == 0 && t != null ? 700 : 0, Curve.EaseInOut);
+            double time = t?.Timed == true ? TimeH : 0;   // the time comes late as well
+            if (next) _time.Snap(time);
+            if (_time.Target != time) _time.Go(time, 280, time == 0 && t != null ? 700 : 0, Curve.EaseInOut);
             double on = t?.Playing == true ? 1 : 0;
             if (_playing.Target != on) _playing.Go(on, on == 1 ? 260 : 220, curve: Curve.Gentle, always: true);
             Name();
@@ -573,8 +636,8 @@ namespace EdgeMixer
                 }
             }
             else _vol.Target = 0;
-            if (!_visible) _tall.Snap(_tall.Target);
-            bool moving = _tall.Step(dt) | _vol.Step(dt) | _mute.Step(dt) | _change.Step(dt) | _playing.Step(dt) | _pointed.Step(dt) | VolIcon.Step(dt);
+            if (!_visible) { _tall.Snap(_tall.Target); _time.Snap(_time.Target); }
+            bool moving = _tall.Step(dt) | _time.Step(dt) | _vol.Step(dt) | _mute.Step(dt) | _change.Step(dt) | _playing.Step(dt) | _pointed.Step(dt) | VolIcon.Step(dt);
             foreach (var b in new[] { _prev, _play, _next, _infoBtn }) moving |= b.Step(dt);
             if (_visible) moving |= _info.Step(dt);
             if (shown && Track?.Playing == true && _pointed.Value < 0.99 && !Spring.Reduced) _bars.Run(dt);
@@ -585,7 +648,9 @@ namespace EdgeMixer
         void Paint()
         {
             Height = FullH;
-            _lowY.Y = _tall.Value;
+            _lowY.Y = Lower;
+            _timeY.Y = _tall.Value;
+            PaintTime();
             _infoBtn.Root.Height = _infoHover.Height = Icon + 12 + _tall.Value;
             double v = _change.Value;
             _info.Opacity = Ui.Smooth(v * 2 - 1);
@@ -626,6 +691,25 @@ namespace EdgeMixer
             if (!App.Mute && _mute.Value > 0 && Slider.ShowsValue) Slider.Show(at);   // the countdown begins when it is there
             else Slider.SetValue(at);
             VolIcon.Show(App.Volume, App.Mute, false, _visible);
+        }
+
+        void PaintTime()
+        {
+            bool on = Track?.Timed == true;
+            // it comes when the room is there, and is gone before the buttons close it
+            _timeRow.Opacity = Ui.Smooth(_time.Value / TimeH * 2 - 1);
+            _timeRow.Visibility = _time.Value > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _timeRow.IsHitTestVisible = on;
+            if (!on) return;
+            Seek.Rail = Theme.ArtRail;
+            Seek.Tint(App?.Accent ?? Theme.Ink.Color, 0);
+            Seek.Length = Track.Duration;
+            double at = Track.Now(DateTime.UtcNow) / Track.Duration;
+            // a quarter of a pixel at a time: more often would only cost work
+            if (Math.Abs(at - Seek.Value) * Seek.Width >= 0.25 || at == 0 || at == 1) Seek.SetValue(at);
+            string passed = MiniSlider.Time(Seek.Choosing ? Seek.Value * Track.Duration : Track.Now(DateTime.UtcNow)), whole = MiniSlider.Time(Track.Duration);
+            if (_passed.Text != passed) _passed.Text = passed;
+            if (_whole.Text != whole) _whole.Text = whole;
         }
 
         static void Set(SolidColorBrush b, Color c) { if (b.Color != c) b.Color = c; }
