@@ -42,7 +42,7 @@ Hubby lives at the edge of your screen. At rest you only see a thin handle. Poin
     <td width="50%" valign="top">
       <img src="docs/images/animated/discord-en.webp" alt="Voices in Discord" width="100%">
       <h3>Voices in Discord</h3>
-      <p>A separate volume for everyone in your voice channel. To get started, authorize the app in the Discord window that opens automatically</p>
+      <p>A separate volume and a mute button for everyone in your voice channel. To get started, authorize the app in the Discord window that opens automatically. For now this works only for invited testers</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/animated/vpn-en.webp" alt="VPN" width="100%">
@@ -54,12 +54,24 @@ Hubby lives at the edge of your screen. At rest you only see a thin handle. Poin
     <td width="50%" valign="top">
       <img src="docs/images/animated/player.webp" alt="Player" width="100%">
       <h3>Player</h3>
-      <p>Title, cover, pause, skip and seek for whatever is playing. The background follows the colours of the cover</p>
+      <p>Title, cover, pause and skip for whatever is playing. Drag the line to seek. The background follows the colours of the cover</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/animated/devices-en.webp" alt="Devices" width="100%">
       <h3>Devices</h3>
       <p>Battery level of mice, keyboards, headphones and gamepads. Hubby knows over 500 models, though not every one is supported</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/animated/wave-en.webp" alt="A wave at the edge" width="100%">
+      <h3>A wave at the edge</h3>
+      <p>Every 7 seconds a wave of light runs along the handle. Pick one of eight colours or the gradient of the player, or turn the wave off</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/animated/keys-en.webp" alt="Shortcuts" width="100%">
+      <h3>Shortcuts</h3>
+      <p>Open the panel, mute the microphone or change the volume of the active window without the mouse. You can change every shortcut</p>
     </td>
   </tr>
 </table>
