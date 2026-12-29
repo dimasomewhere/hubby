@@ -45,7 +45,7 @@ namespace EdgeMixer
                 _before = IntPtr.Zero;   // the user has chosen another window
                 if (!_keys) return;
                 _keys = false;
-                Collapse();
+                Fold();
             };
             if (_test) return;
             SourceInitialized += (_, __) =>
@@ -65,7 +65,7 @@ namespace EdgeMixer
             if (id < 1 || id > HotkeyActions.Length) return IntPtr.Zero;
             handled = true;
             if (id > 1) { RunHotkey(HotkeyActions[id - 1].id); return IntPtr.Zero; }
-            if (_expanded && _keys) { Collapse(); return IntPtr.Zero; }
+            if (_expanded && _keys) { Fold(); return IntPtr.Zero; }
             var front = GetForegroundWindow();
             if (front != hwnd) _before = front;
             StartKeys();
@@ -116,6 +116,7 @@ namespace EdgeMixer
             else if (el == _playerCard.Button) SetExtra(Extra.Player);
             else if (el == _batBtn) SetExtra(Extra.Devices);
             else if (el == _vpnBtn) SetExtra(Extra.Vpn);
+            else if (el == _aiBtn) SetExtra(Extra.Ai);
             else if (el == _mixBtn || el == _gear) SetHovered(null);
         }
 
@@ -136,7 +137,7 @@ namespace EdgeMixer
                 (Point At, double Row) Mid(FrameworkElement el)
                 {
                     var p = el.TranslatePoint(new Point(el.ActualWidth / 2, el.ActualHeight / 2), this);   // from left to right as it is seen, at either edge
-                    FrameworkElement view = _peopleView.IsAncestorOf(el) ? _peopleView : _deviceScroll.IsAncestorOf(el) ? _deviceScroll : _routeScroll.IsAncestorOf(el) ? _routeScroll : _serverScroll.IsAncestorOf(el) ? _serverScroll : _hiddenView.IsAncestorOf(el) ? _hiddenView : _changesView.IsAncestorOf(el) ? _changesView : null;
+                    FrameworkElement view = _peopleView.IsAncestorOf(el) ? _peopleView : _deviceScroll.IsAncestorOf(el) ? _deviceScroll : _routeScroll.IsAncestorOf(el) ? _routeScroll : _serverScroll.IsAncestorOf(el) ? _serverScroll : _hiddenView.IsAncestorOf(el) ? _hiddenView : _changesView.IsAncestorOf(el) ? _changesView : _sideView.IsAncestorOf(el) ? _sideView : null;
                     if (view == null) return (p, p.Y);
                     // a person, a server or a hidden app scrolled out of the list still comes before what is under it
                     double top = view.TranslatePoint(new Point(), this).Y;
@@ -147,9 +148,12 @@ namespace EdgeMixer
             }
             if (PanelOpen)
             {
-                if (_big == Big.Settings && _subPage == _updatePage) Inside(_updateFeet);   // first what the page is for, then the list
-                Inside(_big == Big.Mixer ? _mixer : _big == Big.Devices ? _devicesPanel : _subPage ?? _rootPage);
-                if (_subPage != null) all.Add(_navBack);
+                if (_big == Big.Settings)
+                {
+                    Inside(_side);
+                    if (_page == _updatePage) Inside(_updateFeet);   // first what the section is for, then the list
+                }
+                Inside(_big == Big.Mixer ? _mixer : _big == Big.Devices ? _devicesPanel : _page);
             }
             else
             {
@@ -173,6 +177,8 @@ namespace EdgeMixer
                 if (_merged == null && !all.Contains(_playerCard.Button)) Player();
                 if (_vpnShown) all.Add(_vpnBtn);
                 if (_extra == Extra.Vpn) Inside(_vpnCard);
+                if (_aiShown) all.Add(_aiBtn);
+                if (_extra == Extra.Ai) Inside(_aiCard);
                 all.Add(_mixBtn);
                 all.Add(_batBtn);
             }
@@ -190,7 +196,7 @@ namespace EdgeMixer
                 {
                     _focus = null;
                     FrameworkElement next;
-                    if (PanelOpen) next = stops.Contains(_cameFrom) ? _cameFrom : stops.FirstOrDefault(e => e != _gear && e != _navBack);
+                    if (PanelOpen) next = stops.Contains(_cameFrom) ? _cameFrom : _big == Big.Settings ? _at.Row : stops.FirstOrDefault(e => e != _gear);
                     else if (_hiddenAt != null) next = stops.FirstOrDefault(e => _hc.IsAncestorOf(e));
                     else next = _hovered?.Root ?? _cameFrom ?? _items.Where(i => !i.Removing).OrderBy(i => i.Offset.Target).FirstOrDefault()?.Root ?? _gear;
                     if (next != null && stops.Contains(next)) FocusOn(next);   // else it is still on its way in
@@ -228,9 +234,9 @@ namespace EdgeMixer
                 else if (_menuOpen && _routeOpen) ToggleRoutes();
                 else if (_menuOpen && _hiddenAt == null) { _menuOpen = false; Wake(); }
                 else if (_ownOpen) OpenPlayerMenu(false);
-                else if (_subPage != null) PopPage();
+                else if (_big == Big.Settings && _langOpen) { _cameFrom = _langRow; OpenLanguages(false); }
                 else if (PanelOpen) OpenPanel(Big.None);
-                else Collapse();
+                else Fold();
                 return true;
             }
             if (_focus == null) return key == Key.Tab;
@@ -238,6 +244,13 @@ namespace EdgeMixer
             void Move(int by)
             {
                 var stops = Stops();
+                if (_big == Big.Settings && stops.Contains(_at.Row))
+                {
+                    // the column is one stop for Tab, which goes on into the section; the arrows stay in the column or beside it
+                    bool side = _side.IsAncestorOf(_focus);
+                    stops.RemoveAll(e => _side.IsAncestorOf(e) != side && !(key == Key.Tab && (side || e == _at.Row)));
+                    if (key == Key.Tab) stops.RemoveAll(e => _side.IsAncestorOf(e) && e != (side ? _focus : _at.Row));
+                }
                 int i = stops.IndexOf(_focus);
                 if (i >= 0) FocusOn(stops[(i + by + stops.Count) % stops.Count]);
             }

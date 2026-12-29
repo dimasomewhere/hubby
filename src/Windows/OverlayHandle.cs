@@ -282,13 +282,14 @@ namespace EdgeMixer
             AddToggle(handle, "Волна у края экрана", "Wave at the screen edge", () => _settings.WaveWithMusic, on => { _settings.WaveWithMusic = on; _syncColors(); });
             handle.Children.Add(Separator());
             handle.Children.Add(BuildColors());
+            var schemes = ChoiceCell(themes.Select(i => ((Func<string>)(() => Loc.S(i.ru, i.en)), i.on, i.pick)).ToArray());
             return new System.Windows.Controls.Border
             {
                 Background = Theme.Page, VerticalAlignment = VerticalAlignment.Stretch,
                 Child = Ui.Scroll(new System.Windows.Controls.StackPanel { Background = Brushes.Transparent, Children =
                 {
-                    ChoiceCell(themes.Select(i => ((Func<string>)(() => Loc.S(i.ru, i.en)), i.on, i.pick)).ToArray()),
-                    new System.Windows.Controls.Border { Height = Dim.FrameGap },
+                    schemes,
+                    Loc.Bind(BlockTitle("", schemes), "Ручка", "Handle"),
                     Cell(handle),
                     SectionFooter("Свет пробегает по свёрнутой полоске раз в 7 секунд, даже когда ничего не играет", "Light runs along the folded strip every 7 seconds, even when nothing is playing"),
                 } }),
@@ -300,7 +301,7 @@ namespace EdgeMixer
         {
             _colorRow = new AGrid { Height = CellRowH };
             // the circles at the ends begin and end where the titles and the switches do
-            double wide = SettingsTotalW - PanelPadL - G, side = (WaveColors.Length * (CellPadX + ColorSize / 2) - wide / 2) / (WaveColors.Length - 1);
+            double wide = SectionW, side = (WaveColors.Length * (CellPadX + ColorSize / 2) - wide / 2) / (WaveColors.Length - 1);
             _colorRow.Margin = new Thickness(side, 0, side, 0);
             for (int i = 0; i < WaveColors.Length; i++)
             {

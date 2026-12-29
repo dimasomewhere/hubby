@@ -251,7 +251,7 @@ namespace EdgeMixer
             // clear of the cards that are out
             var cards = new List<(double Top, double Bottom)>();
             if (_cardW.Value > 24) cards.Add((_cardTop.Value - (_tabDown ? 0 : _tab.Value), _cardBottom.Value + (_tabDown ? _tab.Value : 0)));
-            double news = _colCY.Value + _colH.Value / 2 - ButtonUp(1);
+            double news = _colCY.Value + _colH.Value / 2 - NewsUp;
             if (_newsW.Value > 24) cards.Add((news - DropH / 2, news + DropH / 2));
             if (cards.Count > 0)
             {
@@ -282,7 +282,7 @@ namespace EdgeMixer
         // a keycap: as high as the small round buttons, at least as wide, with a corner that fits into the one of the frame
         const double KeycapH = Dim.Button, KeycapRadius = 8, KeycapPad = 8, KeycapGap = 4, KeycapMark = 18, WindowsSign = 13;
         const double ManyKeysPad = 6, ManyKeysGap = 2;   // all four modifiers and a key: closer, for the sake of the name beside them
-        const double KeysRowW = SettingsTotalW - PanelPadL - G - 2 * CellPadX;
+        const double KeysRowW = SectionW - 2 * CellPadX;
 
         /// <summary>A shortcut as keycaps. They read from left to right in every language, like the keys on the keyboard.</summary>
         static StackPanel Keycaps(string keys, Brush ink)
