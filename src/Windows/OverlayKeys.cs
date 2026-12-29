@@ -58,6 +58,7 @@ namespace EdgeMixer
 
         IntPtr Hook(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
         {
+            if (msg == 0x0218 && w.ToInt64() == 0x8013) ReadDisplay(l);   // WM_POWERBROADCAST: the display went off or on
             if (msg == 0x0219) LookSoon();   // WM_DEVICECHANGE: something was plugged in or pulled out
             if (msg != 0x0312) return IntPtr.Zero;
             int id = w.ToInt32();
@@ -132,17 +133,17 @@ namespace EdgeMixer
                     for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) Walk(VisualTreeHelper.GetChild(d, i));
                 }
                 Walk(o);
-                Point Mid(FrameworkElement el)
+                (Point At, double Row) Mid(FrameworkElement el)
                 {
                     var p = el.TranslatePoint(new Point(el.ActualWidth / 2, el.ActualHeight / 2), this);   // from left to right as it is seen, at either edge
-                    FrameworkElement view = _peopleView.IsAncestorOf(el) ? _peopleView : _serverScroll.IsAncestorOf(el) ? _serverScroll : null;
-                    if (view == null) return p;
-                    // a person or a server scrolled out of the list still comes before what is under it
+                    FrameworkElement view = _peopleView.IsAncestorOf(el) ? _peopleView : _deviceScroll.IsAncestorOf(el) ? _deviceScroll : _routeScroll.IsAncestorOf(el) ? _routeScroll : _serverScroll.IsAncestorOf(el) ? _serverScroll : _hiddenView.IsAncestorOf(el) ? _hiddenView : null;
+                    if (view == null) return (p, p.Y);
+                    // a person, a server or a hidden app scrolled out of the list still comes before what is under it
                     double top = view.TranslatePoint(new Point(), this).Y;
-                    return new Point(p.X, Math.Clamp(p.Y, top, top + view.ActualHeight));
+                    return (new Point(p.X, Math.Clamp(p.Y, top, top + view.ActualHeight)), p.Y);
                 }
                 all.AddRange(found.Where(e => e != _hcSlider && e != _hcVolIcon)   // the ring already is the slider of this app, and mutes it
-                                  .Select(e => (e, p: Mid(e))).OrderBy(x => Math.Round(x.p.Y / 8)).ThenBy(x => x.p.X).Select(x => x.e));
+                                  .Select(e => (e, p: Mid(e))).OrderBy(x => Math.Round(x.p.At.Y / 8)).ThenBy(x => Math.Round(x.p.Row / 8)).ThenBy(x => x.p.At.X).Select(x => x.e));
             }
             if (PanelOpen)
             {
@@ -155,7 +156,9 @@ namespace EdgeMixer
                 {
                     if (!_playerShown) return;
                     all.Add(_playerCard.Button);
-                    if (_extra == Extra.Player) Inside(_playerCard);
+                    if (_extra != Extra.Player) return;
+                    Inside(_playerCard);
+                    Inside(_own);
                 }
                 var rings = _items.Where(i => !i.Removing).OrderBy(i => i.Offset.Target).ToList();
                 foreach (var it in rings)
@@ -223,6 +226,7 @@ namespace EdgeMixer
                 if (_deviceListOpen) ToggleDeviceList();
                 else if (_menuOpen && _routeOpen) ToggleRoutes();
                 else if (_menuOpen && _hiddenAt == null) { _menuOpen = false; Wake(); }
+                else if (_ownOpen) OpenPlayerMenu(false);
                 else if (_subPage != null) PopPage();
                 else if (PanelOpen) OpenPanel(Big.None);
                 else Collapse();
@@ -241,7 +245,7 @@ namespace EdgeMixer
                 Key.Up or Key.Right => 0.01, Key.Down or Key.Left => -0.01,   // held down it repeats
                 Key.PageUp => 0.1, Key.PageDown => -0.1, Key.Home => -1, Key.End => 1, _ => null,
             };
-            if (a.Value != null && step is double d) { Access.Change(_focus, a.Value() + (Math.Abs(d) < 1 ? d / a.Max : d)); return true; }
+            if (a.Value != null && step is double d) { Access.Change(_focus, a.Value() + (Math.Abs(d) == 1 ? d : a.Step > 0 ? d * 100 * a.Step : d / a.Max)); return true; }
             switch (key)
             {
                 case Key.Tab: Move(shift ? -1 : 1); return true;
@@ -253,6 +257,7 @@ namespace EdgeMixer
                     return true;
                 case Key.Apps:
                 case Key.F10 when shift:
+                    if (_focus == _playerCard.Button) { if (HiddenPlayer != null) TogglePlayerMenu(); return true; }
                     if (_hovered == null || _hovered.Root != _focus || !HasActions(_hovered.App) || _settings.IsHidden(_hovered.App.PinKey)) return true;
                     if (_menuOpen = !_menuOpen) _deviceListOpen = false;
                     Wake();
