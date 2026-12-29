@@ -2,6 +2,23 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.1.9.1
+### New
+- Before you update, Hubby shows what is new in every version you do not have yet
+- You can check for a new version at any time: Settings → Check. It works even if "Check for updates" is off
+- An update can be put off with "Later", and its download can be cancelled
+- A click on the drop about a new version opens the list of changes
+
+### Changed
+- The settings are in a new order: updates, the player, Discord, appearance, then the rest
+- "Hide player" is now called "Show player", and "Voices in Discord" is now "People in Discord". Your choice is kept
+- Buttons with words look the same everywhere, and the switches of the dark theme are calmer and easier to read
+- The names of the blocks in the settings are easier to see
+
+### Fixed
+- The settings no longer jump when a new version is found
+- The handle no longer gets too thin for a moment when the drop folds
+
 ## 0.1.9
 ### New
 - You can seek in the player: drag the line under the title or turn the mouse wheel over it. It appears if the app allows seeking
