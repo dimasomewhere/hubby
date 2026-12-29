@@ -393,7 +393,7 @@ namespace EdgeMixer
                 string at = $"{look}-{tongue}-{(left ? "left" : "right")}";
                 _settings.LeftEdge = left; Placement(); SetLanguage(tongue); await Task.Delay(300);
                 OpenPanel(Big.Settings); await shot("settings-" + at, 900);
-                foreach (var (page, nm) in new[] { (_buttonsPage, "buttons"), (_playerPage, "player"), (_placePage, "place"), (_alertsPage, "alerts") })
+                foreach (var (page, nm) in new[] { (_buttonsPage, "buttons"), (_playerPage, "player"), (_placePage, "place"), (_alertsPage, "alerts"), (_discordPage, "discord") })
                 {
                     OpenSection(page, false); await shot($"{nm}-{at}", 500);
                     if (page != _buttonsPage) continue;
@@ -590,6 +590,7 @@ namespace EdgeMixer
             {
                 _playerCard.Backdrop.TestOff = true; await Measure("card open, no gradient");
                 _playerCard.Backdrop.TestOff = false; await Measure("card open, gradient");
+                _settings.PlayerAnimations = false; await Measure("card open, gradient stands"); _settings.PlayerAnimations = true;
             }
             System.IO.File.WriteAllLines(System.IO.Path.Combine(dir, "load.txt"), lines);
             Application.Current.Shutdown();
@@ -1674,7 +1675,7 @@ namespace EdgeMixer
                 Check($"the settings are 712 high and 680 wide ({SettingsH}, {SettingsTotalW})", SettingsH == 712 && SettingsTotalW == 680);
             }
             Click(SectionAt(_playerPage)); await Task.Delay(SectionMs); Run();
-            Check("the player has a section: shown or not, itself or one of two browsers, a switch, three explanations", _page == _playerPage && Parts<Toggle>(_playerPage).Count() == 2 && Parts<ABorder>(_browserHost).Count() == 3
+            Check("the player has a section: shown or not, itself or one of two browsers, a switch, three explanations", _page == _playerPage && Parts<Toggle>(_playerPage).Count() == 3 && Parts<ABorder>(_browserHost).Count() == 3
                 && ScrollOf(_playerPage).ScrollableHeight < 0.5);
             Click(Row("Microsoft Edge", "Microsoft Edge")); bool edgeGiven = _settings.PlayerApp == "msedge.exe"; Click(Row("Авто", "Auto"));
             Check("a click gives the player to a browser, another one takes it back", edgeGiven && _settings.PlayerApp == "");
@@ -4180,6 +4181,7 @@ namespace EdgeMixer
             StayChecks(Check, Run);
             await SectionChecks(Check, Run, Click);
             await DiscordShownChecks(Check, Run, Click);
+            AnimationChecks(Check, Run, Click);
             GlassChecks(Check, n => Run(n));
 
             Collapse();

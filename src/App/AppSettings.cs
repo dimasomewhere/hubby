@@ -53,6 +53,8 @@ namespace EdgeMixer
         public bool DiscordVoices { get; set; } = false;
         /// <summary>The program file of the browser the player stays with ("msedge.exe"); empty: it chooses itself.</summary>
         public string PlayerApp { get; set; } = "";
+        /// <summary>The gradient behind the player moves and the bars of what plays dance (missing in older settings files: on).</summary>
+        public bool PlayerAnimations { get; set; } = true;
         /// <summary>The gradient behind the player has the colours of the cover (missing in older settings files: on).</summary>
         public bool CoverColors { get; set; } = true;
         /// <summary>A wave of light runs along the folded handle, with music and without (missing in older settings files: on). The name is

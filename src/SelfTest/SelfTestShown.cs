@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace EdgeMixer
 {
@@ -27,8 +28,73 @@ namespace EdgeMixer
                 Run(5);
             }
             SetLanguage("ru"); SetTheme(0); Collapse(); Run(300);
-            try { await DiscordShownChecks(Check, Run, Click); } catch (Exception ex) { Check("exception: " + ex, false); }
+            try { await DiscordShownChecks(Check, Run, Click); AnimationChecks(Check, Run, Click); } catch (Exception ex) { Check("exception: " + ex, false); }
             File.WriteAllLines(Path.Combine(dir, "report.txt"), log);
+        }
+
+        /// <summary>"Анимации": the gradient and the bars stand still, on the fly and without a jump, and no picture is drawn in vain.</summary>
+        void AnimationChecks(Action<string, bool> check, Action<int> run, Action<Point> click)
+        {
+            static IEnumerable<T> Of<T>(DependencyObject d) where T : DependencyObject => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(d)).Select(i => VisualTreeHelper.GetChild(d, i)).SelectMany(c => (c is T t ? new[] { t } : Array.Empty<T>()).Concat(Of<T>(c)));
+            Point Mid(FrameworkElement el) { UpdateLayout(); return el.TranslatePoint(new Point(el.ActualWidth / 2, el.ActualHeight / 2), _root); }
+            static BitmapSource Cover(byte r, byte g, byte b)
+            {
+                var dots = new byte[64 * 64 * 4];
+                for (int i = 0; i < dots.Length; i += 4) (dots[i], dots[i + 1], dots[i + 2], dots[i + 3]) = (b, g, r, 255);
+                var all = BitmapSource.Create(64, 64, 96, 96, PixelFormats.Bgra32, null, dots, 64 * 4); all.Freeze(); return all;
+            }
+            var art = _playerCard.Backdrop; var clock = art.Clock; double now = 1000; string tongue = Loc.Lang; bool moves = _settings.PlayerAnimations, colors = _settings.CoverColors; double? height = _testH;
+            try
+            {
+                var kept = AppSettings.Parse(new AppSettings { PlayerAnimations = false }.ToJson(), out _);
+                check("animations: kept in the file, on in a file from before", !kept.PlayerAnimations && AppSettings.Parse("{\"Theme\":2}", out _).PlayerAnimations);
+                art.Clock = () => now; art.WaitAnew(); SetLanguage("ru"); _testH = 820; Placement(); _settings.PlayerAnimations = _settings.CoverColors = true; foreach (var r in _resync) r();
+
+                Expand(); SetHovered(null); OpenPanel(Big.Settings); run(300); OpenSection(_playerPage, false); run(3); UpdateLayout();
+                var rows = Of<AGrid>(_playerPage).Where(g => g.Children.OfType<Toggle>().Any()).ToList(); AGrid RowOf(string word) => rows.Single(g => g.Children.OfType<TextBlock>().Any(t => t.Text == word));
+                AGrid own = RowOf("Анимации"), below = RowOf("Адаптивные цвета"); var frame = (StackPanel)own.Parent; Toggle sw = own.Children.OfType<Toggle>().Single();
+                check("animations: on from the start, first in the frame of the adaptive colors, a line between them, nothing scrolls", sw.IsOn && ReferenceEquals(below.Parent, frame) && frame.Children.Count == 3 && frame.Children[0] == own && frame.Children[1] is Border { Height: 1 } && frame.Children[2] == below
+                    && ScrollOf(_playerPage).ScrollableHeight < 0.5 && Access.Of(own).On() );
+                click(Mid(sw)); bool off = !_settings.PlayerAnimations && !sw.IsOn; OpenPanel(Big.None); run(300);
+
+                var song = _audio.AllApps.First(a => a.Name == "Spotify"); var first = new Track { Source = "s", Title = "One", Artist = "A", Playing = true, Cover = Cover(200, 30, 40) };
+                void OpenCard() { SyncItems(); SetHovered(ItemOf(song)); run(300); UpdateLayout(); }
+                Color[] Look() => new[] { 0.1, 0.3, 0.5, 0.7, 0.9 }.SelectMany(x => new[] { 0.2, 0.5, 0.8 }.Select(y => { var (c, a) = art.At(x, y); return Ui.Mix(Theme.Bg.Color, c, a); })).ToArray();
+                static int Gap(Color[] a, Color[] b) => a.Zip(b, (p, q) => Math.Max(Math.Abs(p.R - q.R), Math.Max(Math.Abs(p.G - q.G), Math.Abs(p.B - q.B)))).Max();
+                double Waves() => _playerCard._bars.Wave + _items.Sum(i => i.Bars.Wave);
+                _settings.PlayerAnimations = true; ShowPlayer(first, song); OpenCard(); run(200);
+                double was = art.Time, waves = Waves(); int drawn = art.Drawn; run(60);
+                check("animations: on, the gradient moves and the bars dance", off && art.Shown == 1 && art.Time > was + 0.9 && art.Drawn > drawn + 20 && Waves() > waves + 0.9);
+
+                // off, and for long
+                var before = Look(); _settings.PlayerAnimations = false; run(1); var held = art.Recipe; int jump = Gap(before, Look());
+                (was, waves, drawn) = (art.Time, Waves(), art.Drawn);
+                for (int i = 0; i < 6; i++) { now += 31; run(60); }
+                check($"animations: off, it stands where it was, also after three minutes, and nothing is drawn ({art.Drawn - drawn}, {jump})", jump <= 6 && art.Time == was && Waves() == waves && art.Drawn == drawn && art.Recipe == held && !art.Flows && art.Shown == 1);
+                before = Look(); SetHovered(null); run(300); now += 200; OpenCard();
+                check("animations: the card opens on the same picture", art.Time == was && art.Recipe == held && Gap(before, Look()) == 0 && art.Shown == 1);
+
+                // another song
+                drawn = art.Drawn; ShowPlayer(new Track { Source = "s", Title = "Two", Artist = "B", Playing = true, Cover = Cover(30, 90, 220) }, song); run(1); int at = art.Drawn - drawn; var changed = Look(); bool flows = art.Flows; run(200);
+                check($"animations: a new cover changes the colors at once ({Gap(before, changed)}), in one picture ({at}, {art.Drawn - drawn})", !flows && Gap(before, changed) > 20 && Gap(changed, Look()) == 0 && art.Recipe.Move == held.Move && at == 1 && art.Drawn - drawn == 1 && art.Time == was);
+                before = Look(); _settings.PlayerAnimations = true; run(1); jump = Gap(before, Look()); run(60);
+                check($"animations: on again it goes on from there without a jump ({jump})", jump <= 6 && art.Time > was + 0.9 && !art.Flows);
+
+                // switched off while the colours still flow
+                ShowPlayer(first, song); run(10); bool began = art.Flows; _settings.PlayerAnimations = false; was = art.Time; int most = 0; before = Look();
+                for (int i = 0; i < 120; i++) { run(1); var next = Look(); most = Math.Max(most, Gap(before, next)); before = next; }
+                drawn = art.Drawn; run(60);
+                check($"animations: switched off while the colors change, they come to their end and stand ({most})", began && !art.Flows && most <= 12 && art.Drawn == drawn && art.Time <= was + 0.001);
+
+                // what does not depend on it
+                SetHovered(null); Collapse(); run(400); var still = WantedAct(); _settings.PlayerAnimations = true; run(2);
+                check("animations: the wave at the edge has a switch of its own", still == WantedAct() && still == HandleAct.Wave);
+            }
+            finally
+            {
+                art.Clock = clock; art.WaitAnew(); (_settings.PlayerAnimations, _settings.CoverColors) = (moves, colors); foreach (var r in _resync) r();
+                ShowPlayer(null, null); SetHovered(null); OpenPanel(Big.None); _testH = height; SetLanguage(tongue); Placement(); SyncItems(); run(300);
+            }
         }
 
         /// <summary>"Отображать Discord": one setting with two switches, and the button in the card is a third way to it.</summary>
