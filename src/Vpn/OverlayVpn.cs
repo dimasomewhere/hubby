@@ -19,7 +19,7 @@ namespace EdgeMixer
 
         readonly VpnService _vpn;
         readonly RingBase _vpnBase = new RingBase();
-        readonly Ellipse _vpnRing = new Ellipse { Width = Ring, Height = Ring, StrokeThickness = Dim.RingStroke, Stroke = Theme.ToggleOn, IsHitTestVisible = false, Opacity = 0 };
+        readonly Ellipse _vpnRing = new Ellipse { Width = Ring, Height = Ring, StrokeThickness = Dim.RingStroke, Stroke = Theme.Accent, IsHitTestVisible = false, Opacity = 0 };
         readonly VectorIcon _vpnOffIcon = new VectorIcon(IconKind.Shield, 22, Theme.Ink) { IsHitTestVisible = false },
                             _vpnOnIcon = new VectorIcon(IconKind.ShieldOn, 22, Theme.Ink) { IsHitTestVisible = false, Opacity = 0 };
         readonly Tween _vpnLit = new Tween(0);
@@ -63,15 +63,10 @@ namespace EdgeMixer
         double VpnClosedH => VpnListed ? VpnRows + _vpn.Clients.Count * (VpnRowH + 1) - 1 + 10 : VpnHeadTop + VpnHeadH + 20;
         double VpnH => VpnClosedH + (_serversOpen ? 1 + VpnRowH + ServersH : 0);
 
-        /// <summary>As many servers as fit beside the column; the last one fades if the list goes on.</summary>
-        double ServersH
-        {
-            get
-            {
-                double all = Math.Max(1, _serverRows.Count) * VpnServerH, room = Math.Min(_colH.Target, WinH - 20) - LiquidShape.Merge - VpnClosedH - 1 - VpnRowH;
-                return all <= room ? all : Math.Max(2, Math.Floor(room / VpnServerH)) * VpnServerH;
-            }
-        }
+        /// <summary>The list opens downwards and the card above it stays where it is: as many servers as there is room for under it; the last one
+        /// fades if the list goes on.</summary>
+        double ServersH => Math.Min(_serversRoom, Math.Max(1, _serverRows.Count) * VpnServerH + Math.Max(0, _serverRows.Count - 1) * _serverMore);
+        double _serversRoom = double.PositiveInfinity, _serverMore;   // see ListRoom
 
         string VpnText() => _vpn.Wanted == true ? Loc.S("Подключается…", "Connecting…")
             : _vpn.Wanted == false ? Loc.S("Отключается…", "Disconnecting…")
@@ -91,7 +86,7 @@ namespace EdgeMixer
             _vpnTitle = Ui.Styled("VPN", Ui.Style.Section, Theme.Text);
             _vpnState = Ui.Styled("", Ui.Style.Footnote, Theme.Text2);
             _vpnState.TextTrimming = TextTrimming.CharacterEllipsis;
-            _vpnSwitch = new Toggle(false, 32, 19) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            _vpnSwitch = new Toggle(false, small: true) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             var words = new StackPanel { Margin = new Thickness(0, 0, _vpnSwitch.Width + Gap, 0), Children = { _vpnTitle, _vpnState } };
             _vpnHead = new AGrid { Height = VpnHeadH, VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent, Margin = new Thickness(CardPadL, VpnHeadTop, CardPadR, 0), Children = { words, _vpnSwitch } };
             Ui.Click(_vpnHead, SwitchVpn, _vpnSwitch.Press);
@@ -103,7 +98,7 @@ namespace EdgeMixer
             _vpnCard.Children.Add(_vpnList);
             _root.Children.Add(_vpnCard);
             Loc.Changed += () => ShowVpn(false);
-            _vpn.Changed += () => { ShowVpn(true); if (_expanded) SyncItems(); Wake(); };
+            _vpn.Changed += () => { ShowVpn(true); if (_expanded) Renew(); Wake(); };
             ShowVpn(false);
         }
 
@@ -143,7 +138,7 @@ namespace EdgeMixer
         /// <summary>What rolls out: the switch between the favourites and all, the servers with their delay, a line before the next program.</summary>
         void BuildServers()
         {
-            _favorites = new Toggle(_settings.VpnFavorites, 32, 19) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            _favorites = new Toggle(_settings.VpnFavorites, small: true) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             var text = Loc.Bind(RowTitle(""), "Только избранные", "Favorites only");
             text.VerticalAlignment = VerticalAlignment.Center;
             text.Margin = new Thickness(0, 0, _favorites.Width + Gap, 0);
@@ -169,17 +164,17 @@ namespace EdgeMixer
             Loc.Mirror(_serverNone);
 
             _serverScroll = Ui.Scroll(_serverList);
-            _serverScroll.ScrollChanged += (_, __) => FadeServers();
+            _serverScroll.ScrollChanged += (_, __) => FadeEnds(_serverScroll, VpnServerH);
             _serverFold = new StackPanel { Children = { _favoritesRow, _serverScroll }, Visibility = Visibility.Collapsed };
         }
 
         /// <summary>The list fades where it goes on, a name is not cut in two by the edge.</summary>
-        void FadeServers()
+        static void FadeEnds(ScrollViewer list, double fade)
         {
-            double h = _serverScroll.ActualHeight, fade = VpnServerH;
+            double h = list.ActualHeight;
             if (h <= 0) return;
-            double above = Math.Min(fade, _serverScroll.VerticalOffset), below = Math.Min(fade, _serverScroll.ScrollableHeight - _serverScroll.VerticalOffset);
-            _serverScroll.OpacityMask = above + below < 0.5 ? null : new LinearGradientBrush(new GradientStopCollection
+            double above = Math.Min(fade, list.VerticalOffset), below = Math.Min(fade, list.ScrollableHeight - list.VerticalOffset);
+            list.OpacityMask = above + below < 0.5 ? null : new LinearGradientBrush(new GradientStopCollection
             {
                 new GradientStop(above > 0.5 ? Colors.Transparent : Colors.Black, 0), new GradientStop(Colors.Black, above / h),
                 new GradientStop(Colors.Black, 1 - below / h), new GradientStop(below > 0.5 ? Colors.Transparent : Colors.Black, 1),
@@ -238,10 +233,9 @@ namespace EdgeMixer
             var inner = new Grid { Margin = new Thickness(CardPadL, 0, CardPadR, 0), Children = { words, ms }, FlowDirection = Loc.Direction };
             var row = new AGrid { Height = VpnServerH, Cursor = Cursors.Hand, Background = Brushes.Transparent, Margin = new Thickness(-MenuLit, 0, -MenuLit, 0), Children = { inner } };
             var cell = new Border { Background = Brushes.Transparent, CornerRadius = new CornerRadius(MenuRadius), Margin = new Thickness(MenuLit, 0, MenuLit, 0), Child = row };
-            Ui.Click(row, () => UseServer(server));
+            Ui.Click(row, () => UseServer(server), LightRow(row, cell));
             Access.Of(row).Name = () => server.Name + (ms.Text.Length > 0 ? ", " + ms.Text : "");
             Access.Of(row).On = () => now;
-            LightRow(row, cell);
             row.MouseEnter += (_, __) => name.Hot = true;
             row.MouseLeave += (_, __) => name.Hot = false;
             _serverNames.Add((row, name));
@@ -280,13 +274,13 @@ namespace EdgeMixer
                 bool servers = client.Id == "incy" && HasServers;
                 if (servers)
                 {
-                    _serverNow = Ui.Styled("", Ui.Style.Body, Theme.Text2);
+                    _serverNow = Ui.Styled("", Ui.Style.Body, Theme.Value);
                     _serverNow.TextTrimming = TextTrimming.CharacterEllipsis;
                     _serverNow.FlowDirection = FlowDirection.LeftToRight;
                     _serverNow.HorizontalAlignment = HorizontalAlignment.Right;
                     _serverNow.VerticalAlignment = VerticalAlignment.Center;
                     _serverNow.Margin = new Thickness(Gap, 0, 0, 0);
-                    _serverChev = new VectorIcon(IconKind.ChevronDown, 14, Theme.Text3) { Margin = new Thickness(Dim.Tight, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform() };
+                    _serverChev = new VectorIcon(IconKind.RowChevron, ChevBox, Theme.Text) { Margin = new Thickness(Dim.Tight, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform() };
                     Put(_serverNow, 2);
                     Put(_serverChev, 3);
                 }
@@ -297,15 +291,14 @@ namespace EdgeMixer
                     Children = { inner },
                 };
                 var cell = new Border { Background = Brushes.Transparent, CornerRadius = new CornerRadius(MenuRadius), Margin = new Thickness(MenuLit, 0, MenuLit, 0), Child = row };
-                Ui.Click(row, () => ChooseVpn(client));
+                Border Line() { var line = Separator(); line.Margin = new Thickness(CardPadL, 0, CardPadR, 0); return line; }
+                bool last = client == rows[^1];
+                Border below = last ? null : Line();
+                Ui.Click(row, () => ChooseVpn(client), LightRow(row, cell, above, below));
                 Access.Of(row).Name = () => client.Name + (servers && _vpn.Server is VpnServer s ? ", " + s.Name : "");
                 Access.Of(row).On = () => client == VpnChosen;
                 _vpnList.Children.Add(cell);
-                Border below = null;
-                Border Line() { var line = Separator(); line.Margin = new Thickness(CardPadL, 0, CardPadR, 0); return line; }
-                bool last = client == rows[^1];
-                if (!last) _vpnList.Children.Add(below = Line());
-                LightRow(row, cell, above, below);
+                if (!last) _vpnList.Children.Add(below);
                 if (servers)
                 {
                     // one line above the servers and one under them, if a program follows
