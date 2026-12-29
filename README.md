@@ -64,9 +64,9 @@ Hubby lives at the edge of your screen. At rest you only see a thin handle. Poin
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/animated/wave-en.webp" alt="A wave at the edge" width="100%">
-      <h3>A wave at the edge</h3>
-      <p>Every 7 seconds a wave of light runs along the handle. Pick one of eight colours or the gradient of the player, or turn the wave off</p>
+      <img src="docs/images/animated/limits-en.webp" alt="AI limits" width="100%">
+      <h3>AI limits</h3>
+      <p>See how much of your Claude and Codex limits is used and when they reset. Point at the button in the column to open the card. You need Claude Code or Codex installed and signed in</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/animated/keys-en.webp" alt="Shortcuts" width="100%">
@@ -79,7 +79,8 @@ Hubby lives at the edge of your screen. At rest you only see a thin handle. Poin
 Hubby also has:
 
 - notices when a device connects, disconnects or runs low
-- glass, dark and light themes
+- glass, dark and light themes; on Windows 11 the glass blurs what is behind the panel
+- a wave of light on the handle, in one of eight colours or the gradient of the player
 - left or right edge of the screen, multiple monitors
 - ten languages: Russian, English, German, Spanish, French, Italian, Portuguese, Arabic, Chinese and Japanese
 
@@ -108,12 +109,12 @@ Hubby collects nothing: no accounts, ads or statistics. Your settings stay on yo
 
 ## Updates
 
-Since version 0.1.6.6 Hubby tells you about new versions itself. Open its settings, read what has changed and click Update: your settings are kept. Check looks for a new version right away. You can turn the automatic check off there too.
+Since version 0.1.6.6 Hubby tells you about new versions itself. Open the Updates section of its settings, read what has changed and click Update: your settings are kept. Check looks for a new version right away. You can turn the automatic check off there too.
 
 On an older version, download the new installer and run it. It finds the old version and updates it, your settings are kept.
 
 <p align="center">
-  <img src="docs/images/animated/update-en.webp" alt="Updating Hubby in its settings" width="50%">
+  <img src="docs/images/animated/settings-en.webp" alt="Updating Hubby in its settings" width="70%">
 </p>
 
 ## Keyboard shortcuts
