@@ -2,6 +2,29 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.1.9
+### New
+- You can seek in the player: drag the line under the title or turn the mouse wheel over it. It appears if the app allows seeking
+- Each person in a Discord voice channel has a mute button. It mutes them only for you
+- A wave of light runs along the folded handle every 7 seconds. You can turn it off or pick its colour in Settings → Theme
+- Battery level is shown for many more mice, keyboards, headphones and gamepads. We could not test these models on real devices, so tell us if something is wrong
+- Battery level of the Logitech G435 through its receiver, also not tested on a real headset. It is read only while the headset has been silent for a while
+- If the app that is playing is hidden, its player has a menu with "Show in panel again"
+
+### Changed
+- New look: greyer dark theme, thinner sliders, new switches and arrows
+- Shortcuts are drawn as keys. If another program already uses a shortcut, Hubby says so
+- The open panel updates by itself when apps, players and devices change
+- A paused app keeps its player, even next to another one that is playing
+- Lists open downward, and hidden apps are shown right on the page of the buttons
+- Hubby looks for a new version every four hours, when you open the settings and after sleep. It used to check once a day
+- The program file is now called `Hubby.exe` instead of `EdgeMixer.exe`. Your settings, startup with Windows and shortcuts are kept
+
+### Fixed
+- If an update fails, the previous version is put back
+
+To go back to 0.1.8 or older, uninstall Hubby first. Your settings stay.
+
 ## 0.1.8
 - The microphone button mutes all microphones at once, and the slider changes the volume of the ones in use
 - You can pick a microphone in the microphone card
