@@ -23,8 +23,8 @@ namespace EdgeMixer
             string discord = Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Discord");
             discord = System.IO.Directory.Exists(discord) ? System.IO.Directory.GetFiles(discord, "Discord.exe", System.IO.SearchOption.AllDirectories).FirstOrDefault() : null;
             SetLanguage(tongue);
-            UseUpdates(TestUpdates(null, NewTestFolder(), typeof(Program).Assembly.GetName().Version));
-            _updateFoot.Text = VersionText(_update.Current);
+            UseUpdates(TestUpdates(new FakeGitHub { Empty = true }, NewTestFolder(), typeof(Program).Assembly.GetName().Version));
+            _ = _update.Check();   // "Последняя версия"
             _audio.TestOutputs = new List<AudioService.OutputDevice>
             {
                 new AudioService.OutputDevice { Id = "1", Name = T("Динамики", "Speakers"), IsDefault = true },

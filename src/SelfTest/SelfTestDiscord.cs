@@ -215,7 +215,7 @@ namespace EdgeMixer
             OpenPanel(Big.None); OpenPanel(Big.Settings); await Task.Delay(700); UpdateLayout();
             static IEnumerable<Toggle> Toggles(System.Windows.DependencyObject d) => Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(d))
                 .Select(i => System.Windows.Media.VisualTreeHelper.GetChild(d, i)).SelectMany(c => c is Toggle t ? new[] { t } : Toggles(c));
-            var voices = Toggles(_rootPage).Single(t => System.Windows.Automation.AutomationProperties.GetName((System.Windows.DependencyObject)t.Parent) == Loc.S("Голоса в Discord", "Voices in Discord"));
+            var voices = Toggles(_rootPage).Single(t => System.Windows.Automation.AutomationProperties.GetName((System.Windows.DependencyObject)t.Parent) == Loc.S(DiscordRow.Ru, DiscordRow.En));
             async Task Turn() { Toggle(); await Task.Delay(50); }   // a screen reader does it a moment later
             void Toggle() => ((System.Windows.Automation.Provider.IToggleProvider)System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement((System.Windows.UIElement)voices.Parent).GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle)).Toggle();
             fake.Running = false;

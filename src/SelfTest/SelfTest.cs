@@ -613,6 +613,7 @@ namespace EdgeMixer
             if (System.IO.Path.GetFileName(dir) is "switches1" or "switches2" or "switches3") { await SwitchShots(Shot, dir[^1] - '1'); return; }
             if (System.IO.Path.GetFileName(dir) == "keys-test") { KeycapTest(dir); return; }
             if (System.IO.Path.GetFileName(dir) is "keys1" or "keys2" or "keys3") { await KeycapShots(Shot, dir[^1] - '1'); return; }
+            if (System.IO.Path.GetFileName(dir) == "update-test") { await UpdateTest(dir); return; }
             if (System.IO.Path.GetFileName(dir) == "press") { await PressShots(Shot); return; }
             if (System.IO.Path.GetFileName(dir) is "update1" or "update2" or "update3" or "update4") { await UpdateShots(Shot, dir[^1] - '1'); return; }
             await Shot("1-handle", 400);
@@ -1638,9 +1639,9 @@ namespace EdgeMixer
             _testH = 820; Placement(); Run(300); UpdateLayout();   // as high as a screen of 1080 at 125 %
             Check($"the settings show their whole first page ({_rootScroll.ExtentHeight:0.#} in {_rootScroll.ViewportHeight:0.#}, {Loc.Lang})", _rootScroll.ScrollableHeight < 0.5);
             _testH = 800; Placement(); Run(300); UpdateLayout();
-            Check("five groups of ten rows, three of them switches, two explained below their cells", Parts<Toggle>(_root).Count(t => t.IsVisible && !_hcMenu.IsAncestorOf(t)) == 3 && ((StackPanel)_rootScroll.Content).Children.OfType<Border>().Count(b => b.Child is StackPanel) == 5 && ((StackPanel)_rootScroll.Content).Children.OfType<TextBlock>().Count() == 2 && Parts<ABorder>(_rootScroll).Count(b => b.IsVisible) == 7);
+            Check("six groups of eleven rows, three of them switches, one explained below its cell, one with a heading", Parts<Toggle>(_root).Count(t => t.IsVisible && !_hcMenu.IsAncestorOf(t)) == 3 && ((StackPanel)_rootScroll.Content).Children.OfType<Border>().Count(b => b.Child is StackPanel) == 6 && ((StackPanel)_rootScroll.Content).Children.OfType<TextBlock>().Count() == 2 && Parts<ABorder>(_rootScroll).Count(b => b.IsVisible) == 8);
             Point Row(string ru, string en) => Center(Parts<ABorder>(_pages).First(b => b.IsVisible && Access.Of(b).Name?.Invoke().StartsWith(Loc.S(ru, en)) == true));
-            var shownRow = Parts<ABorder>(_rootScroll).First(b => b.IsVisible);
+            var shownRow = Parts<ABorder>(_rootScroll).First(b => b.IsVisible && Access.Of(b).Name().StartsWith(Loc.S("Отображение кнопок", "Buttons shown")));
             var firstLine = ((StackPanel)shownRow.Parent).Children[1];
             PointAt(shownRow, true); bool lineGone = firstLine.Opacity == 0 && shownRow.CornerRadius.TopLeft == CellRadius && shownRow.CornerRadius.BottomLeft == 0;
             PointAt(shownRow, false);
@@ -1672,45 +1673,49 @@ namespace EdgeMixer
                 var pageRows = ((StackPanel)shownRow.Parent).Children.OfType<ABorder>().ToList();
                 bool strong = pageRows.All(r => ChevronIn(r).Brush == Theme.Text && ChevronIn(r).Opacity == 1 && ValueIn(r).Foreground == Theme.Value);
                 PointAt(shownRow, true); strong &= ChevronIn(shownRow).Brush == Theme.Text; PointAt(shownRow, false);
-                Check("the rows of the settings have the color of values and chevrons as strong as their titles", pageRows.Count >= 4 && strong);
+                Check("the rows of the settings have the color of values and chevrons as strong as their titles", pageRows.Count == 3 && strong);
                 // frames: corners and the space between them
                 static bool Round(CornerRadius c, double top, double end) => c.TopLeft == top && c.TopRight == top && c.BottomLeft == end && c.BottomRight == end;
                 var cornerRows = new[] { _themePage, _keysPage, _placePage, _playerPage }.SelectMany(p => Inside(p).OfType<StackPanel>()).Select(p => p.Children.OfType<ABorder>().ToList()).Where(l => l.Count > 1).ToList();
                 bool corners = cornerRows.Count >= 4 && cornerRows.All(l => Round(l[0].CornerRadius, 14, 0) && Round(l[^1].CornerRadius, 0, 14) && l.All(b => Access.Of(b).Radius == 14));
                 var frameList = new[] { _rootPage }.Concat(_subPages).SelectMany(p => Inside(p).OfType<Border>()).Where(b => b.Background == Theme.Cell).ToList();
                 Check($"the {frameList.Count} frames of the settings have corners of 14, their first and last rows and the focus too", corners && frameList.Count >= 12 && frameList.All(b => Round(b.CornerRadius, 14, 14)));
+                var looksWord = ((StackPanel)_rootScroll.Content).Children.OfType<TextBlock>().Single(t => t.Text == Loc.S("Внешний вид", "Appearance"));
+                var wordOfRow = Parts<TextBlock>(shownRow).First();
+                Check("the titles of blocks: 15 Medium in the color of the text, in line with the words in the frames", new[] { looksWord, _hiddenCaption }.All(t => t.FontSize == 15 && t.FontWeight == FontWeights.Medium && t.LineHeight == 20 && t.Foreground == Theme.Text && t.FontFamily == Ui.Text && t.Margin.Left == CellPadX)
+                      && Near(looksWord.TranslatePoint(new Point(), _root).X, wordOfRow.TranslatePoint(new Point(), _root).X, 0.1));
                 var gapFaults = new List<string>(); int directGaps = 0, afterWords = 0;
                 foreach (var pageOf in new[] { _rootPage, _placePage, _playerPage })
                 {
                     if (pageOf != _rootPage) PushPage(pageOf, "Плеер", "Player", false);
                     Run(); UpdateLayout();
-                    var parts = Inside(pageOf).OfType<FrameworkElement>().Where(e => e.IsVisible && (e is Border { Background: var fill } && fill == Theme.Cell || e is TextBlock { FontSize: Ui.FsFootnote } note && note.Margin.Top == FooterTop))
+                    var parts = Inside(pageOf).OfType<FrameworkElement>().Where(e => e.IsVisible && (e is Border { Background: var fill } && fill == Theme.Cell || e is TextBlock { FontSize: Ui.FsFootnote } note && note.Margin.Top == FooterTop || e == looksWord))
                         .Select(e => (e, top: e.TranslatePoint(new Point(), _root).Y)).OrderBy(x => x.top).ToList();
                     foreach (var (upper, lower) in parts.Zip(parts.Skip(1)))
                     {
-                        if (lower.e is not Border) continue;
+                        if (lower.e is not Border) { if (lower.e == looksWord && !Near(lower.top - upper.top - upper.e.ActualHeight, 24, 0.1)) gapFaults.Add("over the title"); continue; }
                         double space = lower.top - upper.top - upper.e.ActualHeight; bool direct = upper.e is Border;
                         if (direct) directGaps++; else afterWords++;
-                        if (!Near(space, direct ? 8 : FooterBottom + 16, 0.1)) gapFaults.Add($"{space:0.0}");
+                        if (!Near(space, direct ? 8 : upper.e == looksWord ? 8 : FooterBottom + 16, 0.1)) gapFaults.Add($"{space:0.0}");
                     }
                     if (pageOf != _rootPage) PopPage(false);
                 }
                 Check($"frames that follow one another are 8 apart ({directGaps}), a caption is {FooterBottom + 16} from the next one ({afterWords}) " + string.Join(", ", gapFaults), gapFaults.Count == 0 && directGaps >= 5 && afterWords >= 2);
-                Check($"the settings are 697 high without an update ({SettingsH})", SettingsH == 697);
+                Check($"the settings are 773 high ({SettingsH})", SettingsH == 773);
             }
             Click(Row("Плеер", "Player")); await Task.Delay(NavMs + 150); Run();
-            Check("the player has a page: hidden or not, itself or one of two browsers, a switch, three explanations", _subPage == _playerPage && Parts<Toggle>(_playerPage).Count() == 2 && Parts<ABorder>(_browserHost).Count() == 3
+            Check("the player has a page: shown or not, itself or one of two browsers, a switch, three explanations", _subPage == _playerPage && Parts<Toggle>(_playerPage).Count() == 2 && Parts<ABorder>(_browserHost).Count() == 3
                 && ((ScrollViewer)((Border)_playerPage).Child).ScrollableHeight < 0.5);
             Click(Row("Microsoft Edge", "Microsoft Edge")); bool edgeGiven = _settings.PlayerApp == "msedge.exe"; Click(Row("Авто", "Auto"));
             Check("a click gives the player to a browser, another one takes it back", edgeGiven && _settings.PlayerApp == "");
             Toggle SwitchOf(FrameworkElement page, string ru, string en) => Inside(page).OfType<AGrid>().Where(g => g.Children.OfType<TextBlock>().Any(b => b.Text == Loc.S(ru, en))).SelectMany(g => g.Children.OfType<Toggle>()).Single();
             IEnumerable<DependencyObject> Inside(DependencyObject d) => LogicalTreeHelper.GetChildren(d).OfType<DependencyObject>().SelectMany(c => new[] { c }.Concat(Inside(c)));   // also of a page not opened yet
-            Toggle hides = SwitchOf(_playerPage, "Скрыть Плеер", "Hide Player"), shows = SwitchOf(_buttonsPage, "Плеер", "Player");
-            bool hidAtFirst = !hides.IsOn && shows.IsOn && _settings.ShowPlayer;
-            Check("the switch that hides the player is the first on its page", Center(hides).Y < Center(Parts<ABorder>(_browserHost).First()).Y);
-            Click(Center(hides)); bool hidNow = hides.IsOn && !shows.IsOn && !_settings.ShowPlayer;
+            Toggle inPlayer = SwitchOf(_playerPage, "Отображать плеер", "Show player"), shows = SwitchOf(_buttonsPage, "Плеер", "Player");
+            bool hidAtFirst = inPlayer.IsOn && shows.IsOn && _settings.ShowPlayer;
+            Check("the switch that shows the player is the first on its page", Center(inPlayer).Y < Center(Parts<ABorder>(_browserHost).First()).Y);
+            Click(Center(inPlayer)); bool hidNow = !inPlayer.IsOn && !shows.IsOn && !_settings.ShowPlayer;
             PopPage(false); PushPage(_buttonsPage, "Отображение кнопок", "Buttons shown", false); Run(); UpdateLayout();
-            Click(Center(shows)); bool shownNow = !hides.IsOn && shows.IsOn && _settings.ShowPlayer;
+            Click(Center(shows)); bool shownNow = inPlayer.IsOn && shows.IsOn && _settings.ShowPlayer;
             Check("hiding the player and showing its button are one setting", hidAtFirst && hidNow && shownNow);
             PopPage(false); PushPage(_playerPage, "Плеер", "Player", false); Run(); UpdateLayout();
             PopPage(false);
@@ -1726,6 +1731,10 @@ namespace EdgeMixer
             var view = new Rect(_buttonsPage.TranslatePoint(new Point(), _root), _buttonsPage.RenderSize);
             var seen = switches.Where(t => view.Contains(Center(t))).ToList();   // the list scrolls: the lower ones are out of sight
             Check("settings: a hand over the switches, not over their rows", switches.Count == 5 && seen.Count == 5 && seen.All(t => Hand(Center(t)) && !Hand(new Point(Center(t).X - 60, Center(t).Y))));
+            {
+                double TopOf(FrameworkElement el) => el.TranslatePoint(new Point(), _root).Y; double overIt = TopOf(_hiddenCaption) - TopOf(_shownCell) - _shownCell.ActualHeight, underIt = TopOf(_hiddenCell) - TopOf(_hiddenCaption) - _hiddenCaption.ActualHeight;
+                Check($"the title of a block: 24 under the frame above, 8 over its own ({overIt:0.0}, {underIt:0.0})", Near(overIt, 24, 0.1) && Near(underIt, 8, 0.1));
+            }
             double settingsWas = PanelH;
             foreach (string k in new[] { "b", "c" }) _settings.Hidden.Add(new HiddenApp { Key = k, Name = k });
             ResetHidden(); Run(); UpdateLayout();
@@ -1763,7 +1772,7 @@ namespace EdgeMixer
             }
             Check($"the hidden apps: all of them or half of the next one, the window stays {settingsWas:0} high " + string.Join(", ", hiddenBad), hiddenBad.Count == 0);
             int wholeRows = HiddenWhole;
-            Check($"{wholeRows} hidden apps and half of the next one in the window of {SettingsH}, no scrollbar", SettingsH == 697 && Near(_hiddenCell.ActualHeight, wholeRows * HiddenRowH + CellRowH / 2, 0.6) && _hiddenView.VerticalScrollBarVisibility == ScrollBarVisibility.Hidden
+            Check($"{wholeRows} hidden apps and half of the next one in the window of {SettingsH}, no scrollbar", SettingsH == 773 && Near(_hiddenCell.ActualHeight, wholeRows * HiddenRowH + CellRowH / 2, 0.6) && _hiddenView.VerticalScrollBarVisibility == ScrollBarVisibility.Hidden
                 && !Parts<System.Windows.Controls.Primitives.ScrollBar>(_buttonsPage).Any(b => b.IsVisible) && HiddenRoom() >= _hiddenCell.ActualHeight - 0.1 && wholeRows >= 3);
             Point overList = Center(_hiddenCell);
             Scroll(overList, -120); Run(); UpdateLayout();
@@ -2661,7 +2670,7 @@ namespace EdgeMixer
             Check("the settings take the focus", _big == Big.Settings && _focus != null && _rootPage.IsAncestorOf(_focus));
             Check("the first page has no way back for a screen reader", !_navBack.IsVisible);
             var rows = Stops();
-            Check("every row of the settings is reached", rows.Count(e => Access.Of(e).On != null) == 3 && rows.Count == 11);
+            Check("every row of the settings is reached", rows.Count(e => Access.Of(e).On != null) == 3 && rows.Count == 12);
             var themeRow = rows.First(e => Say(e).StartsWith("Тема"));
             TabTo(themeRow); Press(System.Windows.Input.Key.Enter); Named("theme");
             Check("a page opens with the focus on it", _subPage == _themePage && _themePage.IsAncestorOf(_focus) && _navBack.IsVisible && Stops().Any(e => Say(e).Contains("выбрано")));
@@ -3238,10 +3247,11 @@ namespace EdgeMixer
                 Color Solid(Color ground, Color over) => Ui.Mix(ground, Color.FromRgb(over.R, over.G, over.B), over.A / 255.0);
                 Color swOn = Theme.ToggleOn.Color, swOff = Theme.ToggleOff.Color, swFrame = Solid(theme == 3 ? Color.FromRgb(0x14, 0x16, 0x18) : Theme.Bg.Color, Theme.Cell.Color);
                 double onFrame = Theme.Contrast(swOn, swFrame), offFrame = Theme.Contrast(swOff, swFrame), onOff = Theme.Contrast(swOn, swOff), knobOn = Theme.Contrast(Theme.ToggleKnobOn, swOn);
-                // the owner chose the greys: a white knob on #9A9A9A has 2.8, on the former blue it had more than 4.5
-                Check($"theme {theme}: switches are solid greys, the one that is on is seen on its row and far from off, the knob is white, the charge is green (on {swOn} to frame {onFrame:0.00}, off {swOff} to frame {offFrame:0.00}, on to off {onOff:0.00}, knob {knobOn:0.00})",
-                      (swOn, swOff) == (theme == 2 ? (Color.FromRgb(0x3A, 0x3A, 0x3A), Color.FromRgb(0x8A, 0x8A, 0x8A)) : (Color.FromRgb(0x9A, 0x9A, 0x9A), theme == 3 ? Color.FromRgb(0x5A, 0x5A, 0x5A) : Color.FromRgb(0x3A, 0x3A, 0x3A)))
-                      && Theme.ToggleKnobOn == Colors.White && Theme.ToggleKnob == Colors.White && knobOn > (theme == 2 ? 4.5 : 2.8) && onFrame >= 3 && onOff >= (theme == 3 ? 2.4 : 3) && offFrame >= (theme == 2 ? 3 : 1.5)
+                double knobOff = Theme.Contrast(Theme.ToggleKnob, swOff);
+                // the greys are chosen by eye: on glass a white knob on #9A9A9A has 2.8; in the dark theme the knob stands out on both
+                Check($"theme {theme}: switches are solid greys, the one that is on is seen on its row and far from off, the charge is green (on {swOn} to frame {onFrame:0.00}, off {swOff} to frame {offFrame:0.00}, on to off {onOff:0.00}, knob {knobOn:0.00} and {knobOff:0.00})",
+                      (swOn, swOff) == (theme == 2 ? (Color.FromRgb(0x3A, 0x3A, 0x3A), Color.FromRgb(0x8A, 0x8A, 0x8A)) : theme == 3 ? (Color.FromRgb(0x9A, 0x9A, 0x9A), Color.FromRgb(0x5A, 0x5A, 0x5A)) : (Color.FromRgb(0x6A, 0x6A, 0x6A), Color.FromRgb(0x30, 0x30, 0x30)))
+                      && Theme.ToggleKnobOn == Colors.White && Theme.ToggleKnob == (theme == 0 ? Color.FromRgb(0x9A, 0x9A, 0x9A) : Colors.White) && knobOn > (theme == 3 ? 2.8 : 4.5) && (theme != 0 || knobOff >= 4.5) && onFrame >= 3 && onOff >= (theme == 2 ? 3 : 2.4) && offFrame >= (theme == 2 ? 3 : theme == 3 ? 1.5 : 1.3)
                       && Theme.Charge.Color.G > 1.5 * Theme.Charge.Color.R);
                 if (theme == 3)
                 {
@@ -3897,6 +3907,7 @@ namespace EdgeMixer
                 Check("high contrast, " + scheme, Theme.HighContrast && Theme.Value.Color == Theme.Text2.Color && Theme.CellPress.Color == Theme.CellHover.Color && Theme.CellHover.Color == Ui.Mix(Rgb(sBg), Rgb(sText), 0.18) && Theme.Pressed(Theme.Chip) == Theme.Chip && Theme.Body.Color == Rgb(sBg) && Theme.Text.Color == Rgb(sText)
                       && new[] { Theme.Bg, Theme.Cell, Theme.CellHover, Theme.Chip, Theme.ChipHover }.All(b => On(Theme.Text.Color, b.Color) >= 4.5)
                       && On(Theme.Rail.Color, Theme.Cell.Color) >= 3 && On(Theme.ToggleOff.Color, Theme.Cell.Color) >= 3 && On(Theme.Visible(Colors.Yellow), Theme.Cell.Color) >= 3
+                      && new[] { Theme.BtnBg, Theme.BtnHover, Theme.BtnPress }.All(b => On(Theme.BtnFg.Color, b.Color) >= 4.5) && new[] { Theme.SideBg, Theme.SideHover, Theme.SidePress }.All(b => On(Theme.Text.Color, b.Color) >= 4.5)
                       && On(Theme.OnKnob, Theme.Knob.Color) >= 4.5 && On(Theme.ToggleKnobOn, Theme.ToggleOn.Color) >= 3 && On(Theme.Focus.Color, Theme.Bg.Color) >= 3);
             }
             Theme.WindowsContrast = () => false; Theme.Scheme = realScheme;
