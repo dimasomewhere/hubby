@@ -138,6 +138,7 @@ namespace EdgeMixer
             ["Volume"] = new[] { "Lautstärke", "Volumen", "Volume", "Volume", "Volume", "مستوى الصوت", "音量", "音量" },
             ["Window volume"] = new[] { "Fensterlautstärke", "Volumen de la ventana", "Volume de la fenêtre", "Volume della finestra", "Volume da janela", "مستوى صوت النافذة", "窗口音量", "ウィンドウの音量" },
             ["Close"] = new[] { "Schließen", "Cerrar", "Fermer", "Chiudi", "Fechar", "إغلاق", "关闭", "閉じる" },
+            ["Back"] = new[] { "Zurück", "Atrás", "Retour", "Indietro", "Voltar", "رجوع", "返回", "戻る" },
             ["Actions"] = new[] { "Aktionen", "Acciones", "Actions", "Azioni", "Ações", "إجراءات", "操作", "操作" },
             ["Show "] = new[] { "Einblenden: ", "Mostrar ", "Afficher ", "Mostra ", "Mostrar ", "إظهار ", "显示 ", "再表示: " },
             ["Devices: "] = new[] { "Geräte: ", "Dispositivos: ", "Appareils : ", "Dispositivi: ", "Dispositivos: ", "الأجهزة: ", "设备：", "デバイス: " },

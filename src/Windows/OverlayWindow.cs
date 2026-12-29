@@ -2730,8 +2730,7 @@ namespace EdgeMixer
         readonly StackPanel _hiddenList = new StackPanel { Margin = new Thickness(0, -1, 0, 0) };   // the line above the first row stays outside
         ScrollViewer _hiddenView;
         Border _hiddenCell;
-        TextBlock _hiddenCaption, _hiddenNone, _hiddenNote;
-        FrameworkElement[] _aroundHidden;   // the rest of its section
+        TextBlock _hiddenNone, _hiddenNote;
         const double HiddenRowH = CellRowH + 1;   // with the line above it
         /// <summary>How high the list is, and how far it is scrolled.</summary>
         readonly Tween _hiddenH = new Tween(CellRowH), _hiddenY = new Tween(0);
@@ -2756,7 +2755,7 @@ namespace EdgeMixer
             SyncItems();
         }
 
-        /// <summary>"Панель": whether the column stays, which buttons it shows, and under a caption the apps hidden from it.</summary>
+        /// <summary>"Панель": whether the column stays, which buttons it shows, and the way to the apps hidden from it.</summary>
         FrameworkElement BuildButtonsPage()
         {
             StackPanel stays = new StackPanel(), shown = new StackPanel();
@@ -2797,15 +2796,11 @@ namespace EdgeMixer
                 SyncItems();
             });
             OfferAi();
-            Border always = Cell(stays), cell = Cell(shown);
-            var buttons = Loc.Bind(BlockTitle("", always), "Кнопки", "Buttons");
-            _hiddenCaption = Loc.Bind(BlockTitle("", cell), "Скрытые приложения", "Hidden apps");
-            _hiddenNote = SectionFooter("Нажмите на приложение, чтобы вернуть его в панель", "Click an app to bring it back to the panel");
-            _aroundHidden = new FrameworkElement[] { always, buttons, cell, _hiddenCaption, _hiddenNote };
-            var page = ScrollPage(always, buttons, cell, _hiddenCaption, BuildHidden(), _hiddenNote);
-            // before the page itself, which scrolls on a low screen once the list has nothing left to show
-            page.PreviewMouseWheel += (_, e) => { if (_hiddenCell.IsMouseOver || e.OriginalSource is DependencyObject d && _hiddenCell.IsAncestorOf(d)) e.Handled = WheelHidden(e.Delta); };
-            return page;
+            var hidden = new StackPanel();
+            _hiddenNav = AddNav(hidden, "Скрытые приложения", "Hidden apps", () => _settings.Hidden.Count is > 0 and int n ? n.ToString() : Loc.S("Нет", "None"),
+                                () => OpenHidden(true), Onward(), enabled: () => _settings.Hidden.Count > 0);
+            var always = Cell(stays);
+            return ScrollPage(always, Loc.Bind(BlockTitle("", always), "Кнопки", "Buttons"), Cell(shown), FrameSpace(), Cell(hidden));
         }
 
         readonly StackPanel _monitorHost = new StackPanel();
@@ -2939,11 +2934,12 @@ namespace EdgeMixer
             return new Border { Background = Theme.Page, Child = Ui.Scroll(new StackPanel { Background = Brushes.Transparent, Children = { Cell(alerts) } }) };
         }
 
+        /// <summary>The hidden apps, a screen of its own: the list has all the height there is.</summary>
         FrameworkElement BuildHidden()
         {
             _hiddenView = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false, Content = _hiddenList };
             _hiddenNone = Loc.Bind(RowTitle(""), "Скрытых приложений нет", "No hidden apps");
-            _hiddenNone.Foreground = Theme.Text3;
+            _hiddenNone.Foreground = Theme.Text2;
             _hiddenNone.VerticalAlignment = VerticalAlignment.Center;
             _hiddenNone.Margin = new Thickness(CellPadX, 0, CellPadX, 0);
             var clip = new Grid { ClipToBounds = true, Background = Brushes.Transparent, Children = { _hiddenNone, _hiddenView } };
@@ -2961,32 +2957,32 @@ namespace EdgeMixer
                 int whole = HiddenWhole;
                 if (at < _hiddenTop) ScrollHidden(at);
                 else if (at >= _hiddenTop + whole) ScrollHidden(at - whole + 1);
-                _hiddenCell.BringIntoView();
             };
-            return _hiddenCell = Cell(clip);
+            _hiddenNote = SectionFooter("Нажмите на приложение, чтобы вернуть его в панель", "Click an app to bring it back to the panel");
+            _hiddenCell = Cell(clip);
+            var page = new Border { Background = Theme.Page, Child = new StackPanel { Background = Brushes.Transparent, Children = { _hiddenCell, _hiddenNote } } };
+            page.PreviewMouseWheel += (_, e) => { WheelHidden(e.Delta); e.Handled = true; };
+            return page;
         }
 
         int HiddenCount => _hiddenRows.Count(r => !r.Leaving);
 
-        /// <summary>What the page leaves for the list: the panel never grows for it.</summary>
+        /// <summary>What the panel leaves for the list over the words under it: it never grows for it.</summary>
         double HiddenRoom()
         {
-            var width = new Size(SectionW, double.PositiveInfinity);
-            double taken = 0;
-            foreach (var el in _aroundHidden) { el.Measure(width); taken += el.DesiredSize.Height; }
-            return (_bigShown == Big.Settings ? PanelH : SettingsH) - Dim.PanelBody - Dim.PanelFooter - taken;
+            _hiddenNote.Measure(new Size(SectionW, double.PositiveInfinity));
+            return (_bigShown == Big.Settings ? PanelH : SettingsH) - Dim.PanelBody - Dim.PanelFooter - _hiddenNote.DesiredSize.Height;
         }
 
-        /// <summary>How many rows are seen whole when not all of them fit; there is half of one more, which tells that the list goes
-        /// on. On a low screen, which has no room for even that, there are two and the page scrolls.</summary>
-        int HiddenWhole => (int)((HiddenRoom() - CellRowH / 2) / HiddenRowH) is >= 1 and int rows ? rows : 2;
+        /// <summary>How many rows are seen whole when not all of them fit; there is half of one more, which tells that the list goes on.</summary>
+        int HiddenWhole => Math.Max(1, (int)((HiddenRoom() - CellRowH / 2) / HiddenRowH));
 
         double HiddenNeeds(int rows) => Math.Max(1, rows) * HiddenRowH - 1;
 
         double HiddenFit(int rows)
         {
-            double needs = HiddenNeeds(rows), cut = HiddenWhole * HiddenRowH + CellRowH / 2;
-            return needs <= Math.Max(HiddenRoom(), cut) ? needs : cut;
+            double needs = HiddenNeeds(rows);
+            return needs <= HiddenRoom() ? needs : HiddenWhole * HiddenRowH + CellRowH / 2;
         }
 
         /// <summary>By whole rows, so that half of one is always seen at the bottom; at the very end the last one is whole and the half is at the top.</summary>
@@ -3000,19 +2996,15 @@ namespace EdgeMixer
             Wake();
         }
 
-        /// <returns>false when the list has nothing more to show that way</returns>
-        bool WheelHidden(int delta)
+        void WheelHidden(int delta)
         {
             long now = Environment.TickCount64;
             if (now - _hiddenWheelAt > 400 || Math.Sign(delta) != Math.Sign(_hiddenWheel)) _hiddenWheel = 0;   // a new movement
             _hiddenWheelAt = now;
-            int before = _hiddenTop;
             _hiddenWheel += delta;
             int rows = _hiddenWheel / 120;   // touchpads send small parts of a notch
             _hiddenWheel -= rows * 120;
-            if (rows == 0) return HiddenNeeds(HiddenCount) > HiddenFit(HiddenCount);
-            ScrollHidden(_hiddenTop - rows);
-            return _hiddenTop != before;
+            if (rows != 0) ScrollHidden(_hiddenTop - rows);
         }
 
         /// <summary>The app is back in the panel.</summary>
@@ -3035,6 +3027,10 @@ namespace EdgeMixer
                 var icon = running?.VisibleIcon ?? (h.Path != null && System.IO.File.Exists(h.Path) ? IconColors.Trim(AudioService.LoadIcon(h.Path) as BitmapSource) : null);
                 var row = new HiddenRow(h, icon, DisplayName(h), r =>
                 {
+                    // the keyboard goes on to the app that takes this place
+                    var left = _hiddenRows.Where(x => !x.Leaving).ToList();
+                    int at = left.IndexOf(r);
+                    _cameFrom = at + 1 < left.Count ? left[at + 1].Root : at > 0 ? left[at - 1].Root : _back;
                     Unhide(r.App.Key);
                     r.Leave();
                     ScrollHidden(_hiddenTop);
@@ -3050,7 +3046,7 @@ namespace EdgeMixer
 
         bool StepHidden(double dt)
         {
-            if (_page != _buttonsPage && dt > 0) return false;
+            if (!_inHidden && dt > 0) return false;
             bool moving = false;
             double above = 0, aboveLit = 0;
             foreach (var r in _hiddenRows) { moving |= r.Step(dt, above, aboveLit); above = r.Size.Value; aboveLit = r.Lit; }
@@ -3059,7 +3055,7 @@ namespace EdgeMixer
                 _hiddenRows.Remove(r);
                 _hiddenList.Children.Remove(r.Root);
             }
-            // the room changes with the language, the VPN row and an update; only a row that leaves takes its time
+            // the room changes with the screen and the language; only a row that leaves takes its time
             double fit = HiddenFit(HiddenCount);
             if (Math.Abs(fit - _hiddenH.Target) > 0.01)
             {
@@ -3120,11 +3116,12 @@ namespace EdgeMixer
 
         /// <summary>A row that opens something: a sign before the title if it has one, the current value (Secondary Label) and at the end what tells where it leads.
         /// One of several in a cell: lit up, it hides the separators that touch it.</summary>
-        void AddNav(StackPanel host, string ru, string en, Func<string> value, Action open, FrameworkElement end, IconKind? lead = null)
+        /// <param name="enabled">False: there is nothing to open. The row says so with its value and is not pressed.</param>
+        ABorder AddNav(StackPanel host, string ru, string en, Func<string> value, Action open, FrameworkElement end, IconKind? lead = null, Func<bool> enabled = null)
         {
             if (host.Children.Count > 0) host.Children.Add(Separator());
             ABorder row = null;
-            row = NavRow(ru, en, value, open, Brushes.Transparent, Lit, end, lead);
+            row = NavRow(ru, en, value, open, Brushes.Transparent, Lit, end, lead, enabled);
             host.Children.Add(row);
             void Lines(double opacity)
             {
@@ -3140,9 +3137,22 @@ namespace EdgeMixer
                 row.CornerRadius = new CornerRadius(top, top, bottom, bottom);
                 Lines(0);
             }
+            return row;
         }
 
-        ABorder NavRow(string ru, string en, Func<string> value, Action open, Brush rest, Action<bool> light, FrameworkElement end, IconKind? lead = null)
+        /// <summary>The sign at the end of a row that opens a screen beside the column.</summary>
+        static VectorIcon Onward()
+        {
+            var sign = new VectorIcon(IconKind.RowChevron, ChevBox, Theme.Text)
+            {
+                Margin = new Thickness(Dim.Tight, 1, -ChevAside, 0), VerticalAlignment = VerticalAlignment.Center,
+                RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(-90),
+            };
+            sign.ClearValue(FlowDirectionProperty);   // it points along the text, so it is mirrored with it
+            return sign;
+        }
+
+        ABorder NavRow(string ru, string en, Func<string> value, Action open, Brush rest, Action<bool> light, FrameworkElement end, IconKind? lead = null, Func<bool> enabled = null)
         {
             var row = new ABorder { Height = CellRowH, Background = rest, Cursor = Cursors.Hand };
             var g = new Grid { Margin = new Thickness(CellPadX, 0, CellPadX, 0) };
@@ -3166,12 +3176,23 @@ namespace EdgeMixer
             g.Children.Add(end);
             row.Child = g;
             Loc.Name(row, ru, en);
-            Ui.Click(row, open, Ui.Lights(row, l =>
+            Ui.Click(row, enabled == null ? open : () => { if (enabled()) open(); }, Ui.Lights(row, l =>
             {
                 row.Background = l == Lighting.Rest ? rest : l == Lighting.Hover ? Theme.CellHover : Theme.Pressed(Theme.CellHover);
                 light?.Invoke(l != Lighting.Rest);
-            }));
+            }, enabled));
             var acc = Access.Of(row);
+            if (enabled != null)
+            {
+                acc.Enabled = enabled;
+                void Offer()
+                {
+                    row.Cursor = enabled() ? Cursors.Hand : null;
+                    end.Visibility = enabled() ? Visibility.Visible : Visibility.Collapsed;
+                }
+                Offer();
+                _resync.Add(Offer);
+            }
             acc.Radius = CellRadius;
             acc.Name = () => Loc.S(ru, en) + (value() is { Length: > 0 } v ? ", " + v : "");
             return row;

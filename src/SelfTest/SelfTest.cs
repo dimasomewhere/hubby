@@ -393,7 +393,15 @@ namespace EdgeMixer
                 string at = $"{look}-{tongue}-{(left ? "left" : "right")}";
                 _settings.LeftEdge = left; Placement(); SetLanguage(tongue); await Task.Delay(300);
                 OpenPanel(Big.Settings); await shot("settings-" + at, 900);
-                foreach (var (page, nm) in new[] { (_buttonsPage, "buttons"), (_playerPage, "player"), (_placePage, "place"), (_alertsPage, "alerts") }) { OpenSection(page, false); await shot($"{nm}-{at}", 500); }
+                foreach (var (page, nm) in new[] { (_buttonsPage, "buttons"), (_playerPage, "player"), (_placePage, "place"), (_alertsPage, "alerts") })
+                {
+                    OpenSection(page, false); await shot($"{nm}-{at}", 500);
+                    if (page != _buttonsPage) continue;
+                    foreach (string many in ManyHidden.Concat(ManyHidden.Select(m => m + " 2"))) _settings.Hidden.Add(new HiddenApp { Key = many, Name = many });
+                    foreach (var r in _resync) r();
+                    await shot($"buttons-hidden-{at}", 300); OpenHidden(true, false); await shot($"hidden-{at}", 500);
+                    _settings.Hidden.Clear(); ResetHidden(); await shot($"hidden-none-{at}", 300); OpenHidden(false, false); foreach (var r in _resync) r();
+                }
                 OpenPanel(Big.None); await Task.Delay(500);
                 _settings.Pinned.Add(plain.PinKey); SetHovered(ItemOf(plain)); _menuOpen = true; Wake(); await shot("menu-" + at, 900);
                 _menuOpen = false; _settings.Pinned.Remove(plain.PinKey); SetHovered(null); await Task.Delay(400);
@@ -430,7 +438,7 @@ namespace EdgeMixer
                 var clients = new[] { "INCY", "Happ" }.Select(n => new VpnClient { Id = n.ToLowerInvariant(), Name = n, Adapters = Array.Empty<string>() }).ToList();
                 _vpn.Tell(clients, null, DateTime.Now);
                 foreach (string many in ManyHidden) _settings.Hidden.Add(new HiddenApp { Key = many, Name = many });
-                OpenSection(_buttonsPage); await shot("set-buttons-" + at, 700); _settings.Hidden.Clear(); ResetHidden(); OpenPanel(Big.None); await Task.Delay(400);
+                OpenSection(_buttonsPage); await shot("set-buttons-" + at, 700); OpenHidden(true); await shot("set-hidden-" + at, 700); _settings.Hidden.Clear(); ResetHidden(); OpenPanel(Big.None); await Task.Delay(400);
                 SetExtra(Extra.Vpn); await shot("vpn-off-" + at, 900);
                 _vpn.Tell(clients, clients[0], DateTime.Now); await shot("vpn-on-" + at, 900);
                 _vpn.TellServers(SampleServers(40), "0", false); SetHovered(null); await Task.Delay(400); SetExtra(Extra.Vpn); await shot("vpn-closed-" + at, 900);
@@ -1013,6 +1021,8 @@ namespace EdgeMixer
                 OpenSettings(true);
                 await Shot("13-settings" + t, 1200);
                 OpenSection(_buttonsPage);
+                await Shot("16-buttons" + t, 1200);
+                OpenHidden(true);
                 await Shot("16-hidden" + t, 1200);
                 PointAt(_hiddenRows[1].Root, true);
                 await Shot("16a-row-lit" + t, 400);
@@ -1090,6 +1100,7 @@ namespace EdgeMixer
                 foreach (string many in ManyHidden) _settings.Hidden.Add(new HiddenApp { Key = many, Name = many });
                 OpenSettings(true); OpenSection(_buttonsPage, false);
                 await Shot("65a-buttons-" + l.code, 1000);
+                OpenHidden(true, false); await Shot("65c-hidden-" + l.code, 1000);
                 _settings.Hidden.Clear(); ResetHidden();
                 await Shot("65b-buttons-none-" + l.code, 300);
                 OpenPanel(Big.None);
@@ -1638,7 +1649,7 @@ namespace EdgeMixer
                 List<TextBlock> TitlesOf(FrameworkElement page) => page is Border { Child: ScrollViewer { Content: StackPanel all } } ? all.Children.OfType<TextBlock>().Where(t => t.FontWeight == FontWeights.Medium).ToList() : new List<TextBlock>();
                 var blockWords = _sections.SelectMany(s => TitlesOf(s.Page)).ToList(); var papersWord = TitlesOf(_aboutPage).Single();
                 var wordOfRow = Parts<TextBlock>(shownRow).First();
-                Check("the titles of blocks: 15 Medium in the color of the text, in line with the words in the frames", blockWords.Count == 5 && blockWords.Contains(_hiddenCaption) && blockWords.All(t => t.FontSize == 15 && t.FontWeight == FontWeights.Medium && t.LineHeight == 20 && t.Foreground == Theme.Text && t.FontFamily == Ui.Text && t.Margin.Left == CellPadX)
+                Check("the titles of blocks: 15 Medium in the color of the text, in line with the words in the frames", blockWords.Count == 4 && blockWords.All(t => t.FontSize == 15 && t.FontWeight == FontWeights.Medium && t.LineHeight == 20 && t.Foreground == Theme.Text && t.FontFamily == Ui.Text && t.Margin.Left == CellPadX)
                       && Near(papersWord.TranslatePoint(new Point(), _root).X, wordOfRow.TranslatePoint(new Point(), _root).X, 0.1));
                 var gapFaults = new List<string>(); int directGaps = 0, afterWords = 0;
                 foreach (var pageOf in _sections.Select(s => s.Page).Where(p => p != _updatePage))
@@ -1680,16 +1691,38 @@ namespace EdgeMixer
             OpenSection(_langPage, false); OpenLanguages(true, false); Run(); UpdateLayout();
             Check("all languages fit without scrolling", _langFold.ActualHeight == LanguagesH && ScrollOf(_langPage).ScrollableHeight < 0.5);
             Click(SectionAt(_buttonsPage)); await Task.Delay(SectionMs); Run();   // the sections change in real time
-            Check("the buttons have a section of their own, the hidden apps are in it", _page == _buttonsPage && _title.Text == Loc.S("Панель", "Panel") && !Parts<ABorder>(_buttonsPage).Any(b => b.IsVisible) && _hiddenCaption.Text == Loc.S("Скрытые приложения", "Hidden apps") && _hiddenRows.Select(r => r.App.Key).SequenceEqual(_settings.Hidden.Select(h => h.Key)) && _hiddenRows.All(r => r.Appear.Value == 1));
+            TextBlock CountOf() => Parts<TextBlock>(_hiddenNav).Last();
+            Check("the buttons have a section of their own, the hidden apps are one row in it with their number", _page == _buttonsPage && _title.Text == Loc.S("Панель", "Panel") && Parts<ABorder>(_buttonsPage).Single(b => b.IsVisible) == _hiddenNav && Parts<TextBlock>(_hiddenNav).First().Text == Loc.S("Скрытые приложения", "Hidden apps")
+                && _settings.Hidden.Count > 0 && CountOf().Text == _settings.Hidden.Count.ToString() && CountOf().Foreground == Theme.Value && Hand(Center(_hiddenNav)));
             var switches = Parts<Toggle>(_root).Where(t => t.IsVisible && !_hcMenu.IsAncestorOf(t)).ToList();
             var view = new Rect(_buttonsPage.TranslatePoint(new Point(), _root), _buttonsPage.RenderSize);
             var seen = switches.Where(t => view.Contains(Center(t))).ToList();   // the list scrolls: the lower ones are out of sight
             Check("settings: a hand over the switches, not over their rows", switches.Count == 6 && seen.Count == 6 && seen.All(t => Hand(Center(t)) && !Hand(new Point(Center(t).X - 60, Center(t).Y))));
-            {
-                double TopOf(FrameworkElement el) => el.TranslatePoint(new Point(), _root).Y; double overIt = TopOf(_hiddenCaption) - TopOf(_aroundHidden[2]) - _aroundHidden[2].ActualHeight, underIt = TopOf(_hiddenCell) - TopOf(_hiddenCaption) - _hiddenCaption.ActualHeight;
-                Check($"the title of a block: 24 under the frame above, 8 over its own ({overIt:0.0}, {underIt:0.0})", Near(overIt, 24, 0.1) && Near(underIt, 8, 0.1));
-            }
             double settingsWas = PanelH;
+            {
+                // three ways back, one of them leads on
+                async Task Turned() { await Task.Delay(SectionMs); Run(); UpdateLayout(); }
+                bool ListOpen() => _inHidden && _page == _hiddenPage && _at.Page == _buttonsPage && _title.Text == Loc.S("Скрытые приложения", "Hidden apps") && _title.Opacity == 1 && _hiddenPage.Opacity == 1 && _back.IsVisible && _back.Opacity == 1 && !_buttonsPage.IsVisible && PanelH == settingsWas;
+                bool Out() => !_inHidden && _page == _buttonsPage && _title.Text == Loc.S("Панель", "Panel") && _title.Margin.Left == 0 && !_hiddenPage.IsVisible && !_back.IsVisible && _buttonsPage.Opacity == 1 && PanelH == settingsWas && PanelOpen;
+                Click(Center(_hiddenNav)); await Turned();
+                Check("a click opens the hidden apps in place of the section, under their own name", ListOpen() && _hiddenRows.Select(r => r.App.Key).SequenceEqual(_settings.Hidden.Select(h => h.Key)) && _hiddenRows.All(r => r.Appear.Value == 1) && _hiddenNote.IsVisible);
+                Rect BoxOf(FrameworkElement el) => el.TransformToAncestor(_root).TransformBounds(new Rect(el.RenderSize));
+                Rect backBox = BoxOf(_back), cellBox = BoxOf(_hiddenCell), titleBox = BoxOf(_title);
+                Check($"the way back: a circle of 28 in line with the frame, 10 before the title ({titleBox.Left - backBox.Right:0.0})", backBox.Width == 28 && backBox.Height == 28 && Near(backBox.Left, cellBox.Left, 0.1) && Near(titleBox.Left - backBox.Right, 10, 0.1) && Near(backBox.Top + 14, titleBox.Top + titleBox.Height / 2, 1.1) && Hand(Center(_back)));
+                Click(Center(_back)); await Turned(); bool byButton = Out();
+                Click(Center(_hiddenNav)); await Turned(); Click(SectionAt(_buttonsPage)); await Turned(); bool byColumn = Out();
+                Click(Center(_hiddenNav)); await Turned(); OnKey(Key.Escape); await Turned(); bool byEsc = Out() && _focus == _hiddenNav;
+                Check($"back with the button, with Esc and with a click on the section ({byButton} {byEsc} {byColumn})", byButton && byEsc && byColumn);
+                OnKey(Key.Enter); await Turned(); bool onApp = ListOpen() && _focus == _hiddenRows[0].Root;
+                OnKey(Key.Tab, shift: true); Run(); bool onBack = _focus == _back; OnKey(Key.Enter); await Turned();
+                Check($"the keyboard: Enter opens them, on the first app; the button is before it; back on the row ({onApp} {onBack})", onApp && onBack && Out() && _focus == _hiddenNav);
+                EndKeys();
+                Click(Center(_hiddenNav)); await Turned(); Click(SectionAt(_themePage)); await Turned(); bool leads = _page == _themePage && !_hiddenPage.IsVisible && !_back.IsVisible;
+                Click(SectionAt(_buttonsPage)); await Turned(); leads &= Out();
+                Click(Center(_hiddenNav)); await Turned(); OpenPanel(Big.None); Run(); OpenPanel(Big.Settings); Run(); UpdateLayout();
+                Check("another section is one click away, and the settings open on the section, not on the list", leads && Out());
+                Click(Center(_hiddenNav)); await Turned();
+            }
             foreach (string k in new[] { "b", "c" }) _settings.Hidden.Add(new HiddenApp { Key = k, Name = k });
             ResetHidden(); Run(); UpdateLayout();
             bool Lines(params double[] want) => _hiddenRows.Select(r => Math.Round(r.LineOpacity, 2)).SequenceEqual(want);
@@ -1704,10 +1737,18 @@ namespace EdgeMixer
             Check("a hidden app is lit the same way, pressed too " + hiddenFaults, hiddenFaults == "" && Lines(0, 1, 1));
             double second = Center(_hiddenRows[1].Root).Y;
             Click(Center(_hiddenRows[1].Root));
-            Check("the rows close up behind a restored app", _settings.Hidden.Select(h => h.Key).SequenceEqual(new[] { app.PinKey, "c" }) && Near(Center(_hiddenRows[1].Root).Y, second, 0.6) && _page == _buttonsPage);
+            Check("the rows close up behind a restored app", _settings.Hidden.Select(h => h.Key).SequenceEqual(new[] { app.PinKey, "c" }) && Near(Center(_hiddenRows[1].Root).Y, second, 0.6) && _inHidden && CountOf().Text == "2");
             Click(Center(_hiddenRows[1].Root)); Click(Center(_hiddenRows[0].Root));
             UpdateLayout();
-            Check("without hidden apps the block stays and says so", _settings.Hidden.Count == 0 && _hiddenRows.Count == 0 && _page == _buttonsPage && _hiddenNone.IsVisible && _hiddenNone.Opacity == 1 && !_hiddenNote.IsVisible && Near(_hiddenCell.ActualHeight, CellRowH));
+            Check("without hidden apps the list stays and says so", _settings.Hidden.Count == 0 && _hiddenRows.Count == 0 && _inHidden && _hiddenNone.IsVisible && _hiddenNone.Opacity == 1 && !_hiddenNote.IsVisible && Near(_hiddenCell.ActualHeight, CellRowH));
+            {
+                Click(Center(_back)); await Task.Delay(SectionMs); Run(); UpdateLayout();
+                bool idle = !_inHidden && CountOf().Text == Loc.S("Нет", "None") && !Hand(Center(_hiddenNav)) && !Access.Of(_hiddenNav).Enabled() && !Parts<VectorIcon>(_hiddenNav).Any(v => v.IsVisible);
+                PointAt(_hiddenNav, true); bool dark = Shade(_hiddenNav) == "#00FFFFFF"; PointAt(_hiddenNav, false);
+                Click(Center(_hiddenNav)); await Task.Delay(SectionMs); Run();
+                Check($"without hidden apps the row says None and is not pressed ({idle} {dark})", idle && dark && !_inHidden);
+                OpenHidden(true, false); Run(); UpdateLayout();
+            }
             var hiddenBad = new List<string>();
             void HideMany(int count)
             {
@@ -1717,26 +1758,26 @@ namespace EdgeMixer
             }
             // where a row stands in the list, from the top of what is seen
             double RowTop(int k) => _hiddenRows[k].Root.TranslatePoint(new Point(), _hiddenCell).Y;
-            for (int many = 1; many <= 14; many++)
+            for (int many = 1; many <= 20; many++)
             {
                 HideMany(many);
                 double frameH = _hiddenCell.ActualHeight, needsH = many * HiddenRowH - 1;
                 bool allSeen = Near(frameH, needsH, 0.6), halfSeen = Near((frameH - CellRowH / 2) % HiddenRowH, 0, 0.6);
-                if (!(needsH <= HiddenRoom() ? allSeen : halfSeen) || PanelH != settingsWas || ScrollOf(_buttonsPage).ScrollableHeight > 0.5) hiddenBad.Add($"{many}: {frameH:0.0}");
+                if (!(needsH <= HiddenRoom() ? allSeen : halfSeen) || PanelH != settingsWas) hiddenBad.Add($"{many}: {frameH:0.0}");
             }
             Check($"the hidden apps: all of them or half of the next one, the window stays {settingsWas:0} high " + string.Join(", ", hiddenBad), hiddenBad.Count == 0);
             int wholeRows = HiddenWhole;
             Check($"{wholeRows} hidden apps and half of the next one in the window of {SettingsH}, no scrollbar", SettingsH == 712 && Near(_hiddenCell.ActualHeight, wholeRows * HiddenRowH + CellRowH / 2, 0.6) && _hiddenView.VerticalScrollBarVisibility == ScrollBarVisibility.Hidden
-                && !Parts<System.Windows.Controls.Primitives.ScrollBar>(_buttonsPage).Any(b => b.IsVisible) && HiddenRoom() >= _hiddenCell.ActualHeight - 0.1 && wholeRows >= 3);
+                && !Parts<System.Windows.Controls.Primitives.ScrollBar>(_hiddenPage).Any(b => b.IsVisible) && HiddenRoom() >= _hiddenCell.ActualHeight - 0.1 && wholeRows == 11);
             Point overList = Center(_hiddenCell);
             Scroll(overList, -120); Run(); UpdateLayout();
             Check("a notch of the wheel is one row, half of one is seen again", _hiddenTop == 1 && Near(RowTop(1), -1, 1.1) && Near(_hiddenCell.ActualHeight - RowTop(1 + wholeRows), CellRowH / 2 + 1, 1.1));
             for (int k = 0; k < 4; k++) Scroll(overList, -30); Run(); UpdateLayout();
             Check("so are four quarters of it from a touchpad", _hiddenTop == 2);
             for (int k = 0; k < 20; k++) Scroll(overList, -120); Run(); UpdateLayout();
-            Check("at the end the last row is whole", Near(RowTop(13) + HiddenRowH, _hiddenCell.ActualHeight, 0.6) && Near(_hiddenView.VerticalOffset, _hiddenView.ScrollableHeight, 0.6));
-            Click(Center(_hiddenRows[12].Root)); UpdateLayout();
-            Check("restoring one there keeps the end in sight", _hiddenRows.Count == 13 && !_settings.IsHidden("h12") && Near(RowTop(12) + HiddenRowH, _hiddenCell.ActualHeight, 0.6));
+            Check("at the end the last row is whole", Near(RowTop(19) + HiddenRowH, _hiddenCell.ActualHeight, 0.6) && Near(_hiddenView.VerticalOffset, _hiddenView.ScrollableHeight, 0.6));
+            Click(Center(_hiddenRows[18].Root)); UpdateLayout();
+            Check("restoring one there keeps the end in sight", _hiddenRows.Count == 19 && !_settings.IsHidden("h18") && Near(RowTop(18) + HiddenRowH, _hiddenCell.ActualHeight, 0.6));
             _hiddenRows[0].Root.BringIntoView(); Run(); UpdateLayout(); bool firstSeen = Near(RowTop(0), -1, 1.1);
             _hiddenRows[wholeRows].Root.BringIntoView(); Run(); UpdateLayout();
             Check("the keyboard brings a row whole into sight", firstSeen && RowTop(wholeRows) + HiddenRowH <= _hiddenCell.ActualHeight + 0.6);

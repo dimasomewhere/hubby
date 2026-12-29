@@ -210,6 +210,7 @@ namespace EdgeMixer
             {
                 OpenPanel(Big.Settings); await Task.Delay(1500);
                 if (what != "row") { OpenSection(_buttonsPage, false); await Task.Delay(1500); }
+                if (what == "hidden") OpenHidden(true, false);
             }
             else if (what == "volume") { SetHovered(ItemOf(ShowApp("Google Chrome"))); await Task.Delay(2500); }
             else { var song = ShowApp("Spotify"); ShowPlayer(ShowTrack(tongue), song); await Task.Delay(500); SyncItems(); SetHovered(ItemOf(song)); await Task.Delay(3500); }

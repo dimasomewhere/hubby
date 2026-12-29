@@ -153,6 +153,7 @@ namespace EdgeMixer
                     Inside(_side);
                     if (_page == _updatePage) Inside(_updateFeet);   // first what the section is for, then the list
                 }
+                if (_big == Big.Settings && _inHidden) all.Add(_back);
                 Inside(_big == Big.Mixer ? _mixer : _big == Big.Devices ? _devicesPanel : _page);
             }
             else
@@ -235,6 +236,7 @@ namespace EdgeMixer
                 else if (_menuOpen && _hiddenAt == null) { _menuOpen = false; Wake(); }
                 else if (_ownOpen) OpenPlayerMenu(false);
                 else if (_big == Big.Settings && _langOpen) { _cameFrom = _langRow; OpenLanguages(false); }
+                else if (_big == Big.Settings && _inHidden) OpenHidden(false);
                 else if (PanelOpen) OpenPanel(Big.None);
                 else Fold();
                 return true;

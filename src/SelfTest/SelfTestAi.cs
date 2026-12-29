@@ -301,11 +301,11 @@ namespace EdgeMixer
                 {
                     SetLanguage(tongue); run(30); UpdateLayout();
                     double over = ScrollOf(_buttonsPage).ScrollableHeight;
-                    if (over > 0.5 || HiddenWhole < 1) wrong.Add($"{tongue} scrolls {over:0.0}, {HiddenWhole} rows");
+                    if (over > 0.5) wrong.Add($"{tongue} scrolls {over:0.0}");
                 }
                 SetLanguage("ru"); run(30); UpdateLayout();
-                check("ai: the page of the buttons has room for the switch and a hidden app and a half, every language " + string.Join(", ", wrong), wrong.Count == 0);
-                var names = Texts(_aroundHidden[2]).Select(t => t.Text).ToList();
+                check("ai: the page of the buttons has room for the switch, every language " + string.Join(", ", wrong), wrong.Count == 0);
+                var names = Texts(_buttonsPage).Select(t => t.Text).ToList();
                 check("ai: the switch is right after the VPN", names.IndexOf("Лимиты AI") is > 0 and int nr && names[nr - 1] == "VPN" && _settings.ShowAi && _aiRow.All(e => e.Visibility == Visibility.Visible));
                 int asked = 0; foreach (var s in _ai.All) { var was = s.Ask; s.Ask = (p, c) => { asked++; return was(p, c); }; }
                 click(Middle((FrameworkElement)_aiRow[^1])); await _ai.AskDue(TimeSpan.Zero);
