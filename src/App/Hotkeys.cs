@@ -45,16 +45,8 @@ namespace EdgeMixer
         /// <summary>The keys of the panel action as people read them, for the tray menu.</summary>
         public string PanelHotkey => Pretty(KeysOf(0));
 
-        /// <summary>"Win+Alt+Up" → "Win + Alt + ↑".</summary>
-        public static string Pretty(string keys)
-        {
-            if (string.IsNullOrEmpty(keys)) return "";
-            return string.Join(" + ", keys.Split('+').Select(k => k switch
-            {
-                "Up" => "↑", "Down" => "↓", "Left" => "←", "Right" => "→", "PageUp" => "PgUp", "Next" or "PageDown" => "PgDn",
-                "OemPlus" => "+", "OemMinus" => "−", _ when k.Length == 2 && k[0] == 'D' && char.IsDigit(k[1]) => k.Substring(1), _ => k,
-            }));
-        }
+        /// <summary>"Win+Alt+Oem3" → "Win + Alt + `", for text; the settings page draws the same names as keycaps.</summary>
+        public static string Pretty(string keys) => string.Join(" + ", KeyNames.Of(keys));
 
         /// <summary>Modifiers (MOD_* flags) and the virtual key of "Win+Alt+V"; false for "", anything unreadable and keys
         /// that would block typing elsewhere: Shift alone goes only with F1…F24.</summary>
@@ -121,6 +113,7 @@ namespace EdgeMixer
                     Log.Error("Hotkey " + KeysOf(i), new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()));
                 }
             }
+            foreach (var p in _hotkeyRows) p();   // the page is built before the first call: it has to learn what is taken
         }
 
         void UnregisterHotkeys()
@@ -284,6 +277,59 @@ namespace EdgeMixer
         // ---- the settings page ----
 
         FrameworkElement _keysPage;
+        readonly List<(FrameworkElement row, Func<Marquee> name)> _keyNames = new List<(FrameworkElement, Func<Marquee>)>();
+
+        // a keycap: as high as the small round buttons, at least as wide, with a corner that fits into the one of the frame
+        const double KeycapH = Dim.Button, KeycapRadius = 8, KeycapPad = 8, KeycapGap = 4, KeycapMark = 18, WindowsSign = 13;
+        const double ManyKeysPad = 6, ManyKeysGap = 2;   // all four modifiers and a key: closer, for the sake of the name beside them
+        const double KeysRowW = SettingsTotalW - PanelPadL - G - 2 * CellPadX;
+
+        /// <summary>A shortcut as keycaps. They read from left to right in every language, like the keys on the keyboard.</summary>
+        static StackPanel Keycaps(string keys, Brush ink)
+        {
+            var names = KeyNames.Of(keys);
+            bool many = names.Length > 4;
+            var caps = new StackPanel { Orientation = Orientation.Horizontal, FlowDirection = FlowDirection.LeftToRight };
+            foreach (string name in names)
+            {
+                FrameworkElement sign = name == "Win"
+                    ? new VectorIcon(IconKind.Windows, WindowsSign, ink) { VerticalAlignment = VerticalAlignment.Center }
+                    : KeyNames.IsMark(name) ? KeycapSign(name, ink) : Ui.CapCentred(Ui.T(name, Ui.FsFootnote, ink), KeycapH);
+                sign.HorizontalAlignment = HorizontalAlignment.Center;
+                double pad = many ? ManyKeysPad : KeycapPad;
+                caps.Children.Add(new Border
+                {
+                    Height = KeycapH, MinWidth = KeycapH, CornerRadius = new CornerRadius(KeycapRadius), Background = Theme.Keycap,
+                    Padding = new Thickness(pad, 0, pad, 0), Margin = new Thickness(caps.Children.Count == 0 ? 0 : many ? ManyKeysGap : KeycapGap, 0, 0, 0), Child = sign,
+                });
+            }
+            return caps;
+        }
+
+        /// <summary>A mark is small in its line, so it is drawn larger. One at the top (` and ') comes half of the way to the middle,
+        /// or it would touch the edge; a comma and a full stop stay low, higher up a comma would look like an apostrophe.</summary>
+        static TextBlock KeycapSign(string mark, Brush ink)
+        {
+            var t = Ui.CapCentred(Ui.T(mark, KeycapMark, ink, Ui.Medium), KeycapH);
+            var seen = new FormattedText(mark, Loc.Culture, FlowDirection.LeftToRight, new Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), KeycapMark, ink, 1).BuildGeometry(new Point()).Bounds;
+            double above = seen.IsEmpty ? 0 : KeycapH / 2 - (t.Margin.Top + seen.Top + seen.Height / 2);
+            if (above > 0) t.RenderTransform = new TranslateTransform(0, Math.Round(above / 2));
+            return t;
+        }
+
+        /// <summary>In place of the keycaps while the keys are typed.</summary>
+        static Border RecordingPlate(string text) => new Border
+        {
+            Height = KeycapH, CornerRadius = new CornerRadius(KeycapRadius), Background = Theme.Chip, BorderBrush = Theme.Focus, BorderThickness = new Thickness(1.5),
+            Padding = new Thickness(9, 0, 9, 0), Child = Ui.CapCentred(Ui.T(text, Ui.FsBody, Theme.Ink), KeycapH - 3),
+        };
+
+        bool StepKeyNames(double dt)
+        {
+            bool moving = false;
+            foreach (var (row, name) in _keyNames) moving |= name()?.Step(dt, _keys && _focus == row) == true;
+            return moving;
+        }
 
         FrameworkElement BuildHotkeysPage()
         {
@@ -303,41 +349,47 @@ namespace EdgeMixer
                 var g = new Grid { Margin = new Thickness(CellPadX, 0, CellPadX, 0) };
                 g.ColumnDefinitions.Add(new ColumnDefinition());
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var t = Loc.Bind(RowTitle(""), ru, en);
-                t.VerticalAlignment = VerticalAlignment.Center;
-                g.Children.Add(t);
-                var chipText = Ui.Styled("", Ui.Style.Body, Theme.Text);
-                var chip = new Border { CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Center, Child = chipText, Margin = new Thickness(10, 0, 0, 0) };
-                Grid.SetColumn(chip, 1);
-                g.Children.Add(chip);
+                var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                g.Children.Add(words);
+                var keysAt = new Border { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Gap, 0, 0, 0) };
+                Grid.SetColumn(keysAt, 1);
+                g.Children.Add(keysAt);
                 row.Child = g;
+                string said = "";
+                Marquee runs = null;
+                bool over = false;
                 void Paint()
                 {
                     string keys = KeysOf(index);
-                    bool rec = _recording == index;
-                    chipText.Text = rec ? Loc.S("Нажмите клавиши", "Press keys") : keys.Length == 0 ? Loc.S("Нет", "None") : Pretty(keys) + (_hotkeyFailed.Contains(index) ? Loc.S(" — занято", " — taken") : "");
-                    chipText.Foreground = rec ? Theme.Ink : keys.Length == 0 ? Theme.Text3 : _hotkeyFailed.Contains(index) ? Theme.Warning : Theme.Text;
-                    // the keys end where the values of the other pages do; the plate is there only while they are typed
-                    chip.Background = rec ? Theme.Chip : Brushes.Transparent;
-                    chip.Padding = new Thickness(9, 3, rec ? 9 : 0, 3);
-                    chip.BorderBrush = Theme.Focus;
-                    chip.BorderThickness = new Thickness(rec ? 1.5 : 0);
+                    bool rec = _recording == index, taken = !rec && keys.Length > 0 && _hotkeyFailed.Contains(index);
+                    string takenNote = Loc.S("Занято другой программой", "Taken by another program");
+                    said = rec ? Loc.S("Нажмите клавиши", "Press keys") : keys.Length == 0 ? Loc.S("Нет", "None") : Pretty(keys) + (taken ? ", " + takenNote : "");
+                    keysAt.Child = rec ? RecordingPlate(said) : keys.Length == 0 ? Ui.Styled(said, Ui.Style.Body, Theme.Text3) : Keycaps(keys, taken ? Theme.Warning : Theme.Text);
+                    // the keys are never cut: a name that has no room beside them runs under the pointer, as other long names do
+                    double room = KeysRowW - Gap - Ui.Wanted(keysAt.Child).Width;
+                    TextBlock Name() => RowTitle(Loc.S(ru, en));
+                    words.Children.Clear();
+                    runs = Ui.Wanted(Name()).Width > room ? new Marquee(Name, room, Ui.LhBody) { Hot = over } : null;
+                    words.Children.Add(runs ?? (UIElement)Name());
+                    if (taken) words.Children.Add(Ui.Styled(takenNote, Ui.Style.Footnote, Theme.Warning));
                 }
+                row.MouseEnter += (_, __) => { over = true; if (runs != null) { runs.Hot = true; Wake(); } };
+                row.MouseLeave += (_, __) => { over = false; if (runs != null) { runs.Hot = false; Wake(); } };
+                _keyNames.Add((row, () => runs));
                 Paint();
                 _hotkeyRows.Add(Paint);
                 Loc.Changed += Paint;
-                LightRow(row, row, line);
-                Ui.Click(row, () => { if (_recording == index) StopRecording(); else StartRecording(index); });
+                Ui.Click(row, () => { if (_recording == index) StopRecording(); else StartRecording(index); }, LightRow(row, row, line));
                 var acc = Access.Of(row);
                 acc.Radius = CellRadius;
-                acc.Name = () => Loc.S(ru, en) + ", " + chipText.Text;
+                acc.Name = () => Loc.S(ru, en) + ", " + said;
                 list.Children.Add(row);
             }
             var page = new StackPanel { Background = Brushes.Transparent };
             page.Children.Add(Cell(list));
             page.Children.Add(SectionFooter(
-                "Нажмите на строку и введите сочетание. Esc — отмена, Backspace — отключить. «Занято» — сочетание держит другая программа.",
-                "Click a row and press the keys. Esc cancels, Backspace turns it off. “Taken” means that another program holds the keys."));
+                "Нажмите на строку и введите сочетание. Esc — отмена, Backspace — отключить.",
+                "Click a row and press the keys. Esc cancels, Backspace turns it off."));
             return new Border { Background = Theme.Page, VerticalAlignment = VerticalAlignment.Stretch, Child = Ui.Scroll(page) };
         }
 
