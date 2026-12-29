@@ -24,7 +24,7 @@ Copy-Item "$root\src", "$root\EdgeMixer.csproj", "$root\fonts" "$work\src" -Recu
 & $Dotnet publish "$work\src\EdgeMixer.csproj" -c Release -r win-x64 --self-contained true -p:DebugType=none -p:SatelliteResourceLanguages=en -o "$work\out" --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
 # the licences of what goes along: .NET, its desktop part and NAudio ask for it, Geist brings its own (fonts\OFL.txt)
-$runtime = (Get-Content "$work\out\EdgeMixer.runtimeconfig.json" -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks
+$runtime = (Get-Content "$work\out\Hubby.runtimeconfig.json" -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks
 $packs = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { "$env:USERPROFILE\.nuget\packages" }
 function Pack($name) { "$packs\$($name.ToLower()).runtime.win-x64\$(($runtime | Where-Object name -eq $name).version)" }
 New-Item -ItemType Directory "$work\out\licenses" | Out-Null

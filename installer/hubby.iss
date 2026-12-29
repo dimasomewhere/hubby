@@ -4,11 +4,14 @@
   #error Pass /DSource=<folder of the published program>
 #endif
 #ifndef Version
-  #define Version GetVersionNumbersString(AddBackslash(Source) + "EdgeMixer.exe")
+  #define Version GetVersionNumbersString(AddBackslash(Source) + "Hubby.exe")
 #endif
-; the program, its mutex, its autostart entry and the folder of its settings; a check passes names of its own
+; the program, its name before 0.1.8.1, its mutex, its autostart entry and the folder of its settings; a check passes names of its own.
+; Mutex, RunValue and Data keep the first name: so an old and a new copy never run together, Windows remembers whether the user has
+; switched the autostart off in Task Manager, and the settings stay where they are.
 #ifndef Exe
-  #define Exe "EdgeMixer.exe"
+  #define Exe "Hubby.exe"
+  #define OldExe "EdgeMixer.exe"
   #ifdef TRY
     #define Mutex "EdgeMixer.Check"
     #define RunValue "EdgeMixer check"
@@ -69,9 +72,9 @@ Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
-[InstallDelete]
-; an update leaves no files of the previous version behind
-Type: files; Name: "{app}\*.dll"
+[UninstallDelete]
+; normally gone right after an update, see keep.iss
+Type: filesandordirs; Name: "{app}\previous"
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -85,8 +88,10 @@ Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Exe}"; Tasks: desktopicon; Che
 [Run]
 Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent; Check: not Over
 
+#include "keep.iss"
 #include "update.iss"
 #include "over.iss"
+#include "renamed.iss"
 
 [Code]
 // Nothing is removed under a running Hubby: the uninstaller does not look at AppMutex when it comes from [Code].
@@ -104,6 +109,6 @@ var
 begin
   if (CurUninstallStep = usPostUninstall)
      and RegQueryStringValue(HKEY_CURRENT_USER, RunKey, '{#RunValue}', Entry)
-     and (CompareText(Entry, '"' + ExpandConstant('{app}\{#Exe}') + '"') = 0) then
+     and IsHere(RemoveQuotes(Entry)) then
     RegDeleteValue(HKEY_CURRENT_USER, RunKey, '{#RunValue}');
 end;
