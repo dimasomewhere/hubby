@@ -39,6 +39,9 @@ namespace EdgeMixer
         /// <summary>They are about the mouse, so the keyboard does not get them.</summary>
         bool HintOpen => _hint >= 0 && _hintRing != null && _expanded && !_keys && !PanelOpen;
 
+        /// <summary>In the dark theme Chip and CellHover are one colour, and the button would not light up.</summary>
+        static System.Windows.Media.SolidColorBrush HintRest => Theme.Current == 0 ? Theme.Cell : Theme.Chip;
+
         void BuildHints()
         {
             _hintTitle = Ui.Styled("", Ui.Style.Heading, Theme.Text);
@@ -55,12 +58,17 @@ namespace EdgeMixer
             _hintNext.VerticalAlignment = VerticalAlignment.Center;
             _hintButton = new ABorder
             {
-                Height = Dim.Button, CornerRadius = new CornerRadius(Dim.Button / 2), Padding = new Thickness(14, 0, 14, 0), Background = Theme.Chip,
+                Height = Dim.Button, CornerRadius = new CornerRadius(Dim.Button / 2), Padding = new Thickness(14, 0, 14, 0), Background = HintRest,
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Cursor = Cursors.Hand, Child = _hintNext,
             };
-            _hintButton.MouseEnter += (_, __) => _hintButton.Background = Theme.CellHover;
-            _hintButton.MouseLeave += (_, __) => _hintButton.Background = Theme.Chip;
-            Ui.Click(_hintButton, NextHint);
+            var now = Lighting.Rest;
+            void Paint(Lighting l)
+            {
+                now = l;
+                _hintButton.Background = l == Lighting.Rest ? HintRest : l == Lighting.Hover ? Theme.CellHover : Theme.Pressed(Theme.CellHover);
+            }
+            Theme.Changed += () => Paint(now);
+            Ui.Click(_hintButton, NextHint, Ui.Lights(_hintButton, Paint));
             Access.Of(_hintButton).Radius = Dim.Button / 2;
             Access.Of(_hintButton).Name = () => _hintNext.Text;
             var inner = new Grid { Margin = new Thickness(CardPadL, HintTop, CardPadR, Dim.CardEdge), Children = { lines, dots, _hintButton } };
