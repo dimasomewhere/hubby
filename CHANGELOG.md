@@ -2,6 +2,19 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.1.9.2
+### New
+- Usage limits of Claude and Codex in a card of the column: how much is used and when it resets. The button appears if Claude Code or Codex is installed. Codex was tested with real data, Claude only on sample answers, so tell us if something is wrong
+- Hubby tells you when a Claude or Codex limit has reset. You can turn this off under Notifications or AI limits
+- The column can stay open all the time: Settings → Panel → "Always visible"
+- "About" in the settings: the version, links, documents and details for a problem report
+- Without a new version, "Updates" shows what the installed version brought
+- Hubby now sees that INCY is on in its Server mode
+
+### Changed
+- The settings have a list of sections on the side, and each one opens with one click
+- The Glass theme now blurs what is behind the panel, like on macOS. It needs Windows 11 with "Transparency effects" turned on; otherwise the theme looks as before
+
 ## 0.1.9.1
 ### New
 - Before you update, Hubby shows what is new in every version you do not have yet
