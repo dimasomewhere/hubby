@@ -26,6 +26,7 @@ namespace EdgeMixer
     /// <summary>
     /// INCY and Happ: which of them is installed, which one is on, and the order to connect or to disconnect. The programs do
     /// not tell their state, Windows does: the system proxy leads to a port of the program, or its tunnel adapter is up.
+    /// INCY in its server mode does neither: there the port of its settings is open while it is connected.
     /// The servers of INCY, their choice and the test of their delay are here too (see <see cref="IncyServers"/>).
     /// </summary>
     public sealed class VpnService
@@ -278,17 +279,28 @@ namespace EdgeMixer
         public static VpnClient Whose(string path, string name, IEnumerable<VpnClient> clients) =>
             clients.FirstOrDefault(c => path != null ? path.StartsWith(c.Folder + "\\", StringComparison.OrdinalIgnoreCase) : name != null && name.StartsWith(c.Id, StringComparison.OrdinalIgnoreCase));
 
+        /// <summary>Which program is on, and whether through its adapter, from what Windows shows.</summary>
+        /// <param name="systemPort">the port of the system proxy on this computer, 0 if it is off</param>
+        /// <param name="serverPort">the port of INCY in its server mode, 0 in the other modes</param>
+        /// <param name="owner">whose process listens on a port</param>
+        public static (VpnClient On, bool ByAdapter) State(IReadOnlyList<VpnClient> clients, int systemPort, IReadOnlyCollection<string> adaptersUp, int serverPort, Func<int, VpnClient> owner)
+        {
+            if (systemPort > 0 && owner(systemPort) is VpnClient byProxy) return (byProxy, false);
+            if (clients.FirstOrDefault(c => adaptersUp.Any(n => c.Adapters.Any(a => n.StartsWith(a, StringComparison.OrdinalIgnoreCase)))) is VpnClient tunnel) return (tunnel, true);
+            // an open window of INCY is not enough: the port is there only while its core runs, and it must be its own
+            return (serverPort > 0 && owner(serverPort) is { Id: "incy" } server ? server : null, false);
+        }
+
         static VpnClient Connected(List<VpnClient> clients, out bool byAdapter)
         {
-            byAdapter = false;
+            int system = 0;
             using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings"))
             {
-                int port = key?.GetValue("ProxyEnable") is 1 ? LocalPort(key.GetValue("ProxyServer") as string) : 0;
-                if (port > 0 && Listener(port) is int pid && Whose(AudioService.ProcessPath(pid), NameOf(pid), clients) is VpnClient byProxy) return byProxy;
+                if (key?.GetValue("ProxyEnable") is 1) system = LocalPort(key.GetValue("ProxyServer") as string);
             }
             var up = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up).Select(n => n.Name).ToList();
-            var client = clients.FirstOrDefault(c => up.Any(n => c.Adapters.Any(a => n.StartsWith(a, StringComparison.OrdinalIgnoreCase))));
-            byAdapter = client != null;
+            (var client, byAdapter) = State(clients, system, up, clients.Any(c => c.Id == "incy") ? IncyServers.ServerPort() : 0,
+                                            port => Listener(port) is int pid ? Whose(AudioService.ProcessPath(pid), NameOf(pid), clients) : null);
             return client;
         }
 
