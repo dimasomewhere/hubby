@@ -27,13 +27,14 @@ namespace EdgeMixer
         ABorder _updateButton;
         Grid _updateBar;
         Border _updateFill;
-        readonly DispatcherTimer _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+        static readonly TimeSpan FirstLook = TimeSpan.FromSeconds(3);
+        readonly DispatcherTimer _updateTimer = new DispatcherTimer { Interval = FirstLook };
         /// <summary>The drop waits: a game is on the screen or the panel is open.</summary>
         readonly DispatcherTimer _updateWait = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         internal bool? _testCovered;
 
         bool HasUpdate => _update.Step != UpdateStep.None;
-        double UpdateRoom => HasUpdate ? UpdateH + Dim.CardInside : 0;
+        double UpdateRoom => HasUpdate ? UpdateH + Dim.FrameGap : 0;
 
         sealed class NoNetwork : HttpMessageHandler
         {
@@ -55,20 +56,36 @@ namespace EdgeMixer
             _update.Quit += Leave;
         }
 
-        void Leave() => Quit?.Invoke();
+        void Leave() { BatteryService.HaltReads(); Quit?.Invoke(); }
 
-        /// <summary>Some time after the start, when the network is there; then an old answer or none is looked at every hour.</summary>
+        /// <summary>Soon after the start, then whenever the module says it is time, and when the computer wakes up.</summary>
         void WatchUpdates()
         {
             _updateWait.Tick += (_, __) => TellUpdate();
-            _updateTimer.Tick += async (_, __) => { if (_update.Due) await _update.Check(); };
+            bool first = true, closed = false;
+            _updateTimer.Tick += async (_, __) =>
+            {
+                _updateTimer.Stop();
+                if (first) { first = false; TellUpdate(); }   // "Обновлено"
+                await LookForUpdates();
+                if (closed) return;
+                _updateTimer.Interval = _update.Wait;
+                _updateTimer.Start();
+            };
             _updateTimer.Start();
-            var first = new DispatcherTimer { Interval = TimeSpan.FromSeconds(_update.JustUpdated ? 3 : 15) };   // right after an update somebody waits for it
-            first.Tick += async (_, __) => { first.Stop(); TellUpdate(); await _update.Check(); };
-            first.Start();
+            Microsoft.Win32.PowerModeChangedEventHandler woke = (_, e) =>
+            {
+                if (e.Mode == Microsoft.Win32.PowerModes.Resume) Dispatcher.BeginInvoke(new Action(() => { if (!closed) _ = WakeUpdates(); }));
+            };
+            Microsoft.Win32.SystemEvents.PowerModeChanged += woke;
             if (_update.JustUpdated && _settings.Autostart) _settings.ApplyAutostart();   // the new version may stand in another folder
-            Closed += (_, __) => { first.Stop(); _updateTimer.Stop(); _updateWait.Stop(); };
+            Closed += (_, __) => { closed = true; Microsoft.Win32.SystemEvents.PowerModeChanged -= woke; _updateTimer.Stop(); _updateWait.Stop(); };
         }
+
+        async Task LookForUpdates() { if (_update.Due) await _update.Check(); }
+
+        /// <summary>The network may need a moment after sleep: without an answer the timer asks again a minute later.</summary>
+        Task WakeUpdates() { _update.Woke(); return LookForUpdates(); }
 
         // ---- the frame in the settings ----
 
@@ -102,7 +119,7 @@ namespace EdgeMixer
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             inner.Children.Add(words);
             foreach (var part in new FrameworkElement[] { _updateButton, _updateBar }) { Grid.SetColumn(part, 1); inner.Children.Add(part); }
-            _updateTop = new StackPanel { Visibility = Visibility.Collapsed, Children = { Cell(inner), new Border { Height = Dim.CardInside } } };
+            _updateTop = new StackPanel { Visibility = Visibility.Collapsed, Children = { Cell(inner), new Border { Height = Dim.FrameGap } } };
             return _updateTop;
         }
 
@@ -185,7 +202,7 @@ namespace EdgeMixer
 
         readonly Ellipse _updateDot = new Ellipse
         {
-            Width = LowDot, Height = LowDot, Fill = Theme.ToggleOn, IsHitTestVisible = false, Visibility = Visibility.Collapsed,
+            Width = LowDot, Height = LowDot, Fill = Theme.Accent, IsHitTestVisible = false, Visibility = Visibility.Collapsed,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(LowAt.X - LowDot / 2, LowAt.Y - LowDot / 2, 0, 0), RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform(),
         };
