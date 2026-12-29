@@ -2470,17 +2470,14 @@ namespace EdgeMixer
         }
 
         /// <summary>Hides the app or takes that back. A hidden app stays in the column until
-        /// the pointer leaves its card. System sounds and the microphone have a switch in the settings for it.</summary>
+        /// the pointer leaves its card. System sounds, the microphone and Discord have a switch in the settings for it.</summary>
         void ToggleHidden()
         {
             var app = _cardApp;
             if (!HasActions(app)) return;
             bool hide = !_settings.IsHidden(app.PinKey);
             if (hide && _solo.Is(app)) _solo.End(_audio.AllApps);   // without its ring there would be nothing to end it with
-            if (app.IsMic) _settings.ShowMic = !hide;
-            else if (app.IsSystem) _settings.ShowSystem = !hide;
-            else if (hide) _settings.Hidden.Add(new HiddenApp { Key = app.PinKey, Name = app.Name, Path = app.Path });
-            else _settings.Hidden.RemoveAll(h => h.Key == app.PinKey);
+            if (hide) _settings.Hide(app); else _settings.Unhide(app.PinKey);
             _hiddenAt = hide ? DateTime.Now : null;
             Persist();
             foreach (var r in _resync) r();
@@ -2746,6 +2743,14 @@ namespace EdgeMixer
             SyncItems();
         }
 
+        /// <summary>The same for "Discord" among the buttons and "Отображать Discord" in its section. The button in its card is this switch too.</summary>
+        void SetDiscordShown(bool on)
+        {
+            _settings.ShowDiscord = on;
+            foreach (var r in _resync) r();
+            SyncItems();
+        }
+
         /// <summary>The same for "Лимиты AI" among the buttons and "Отображать лимиты" in the section of the limits.</summary>
         void SetAiShown(bool on)
         {
@@ -2776,6 +2781,7 @@ namespace EdgeMixer
                 SyncItems();
             });
             AddToggle(shown, "Плеер", "Player", () => _settings.ShowPlayer, SetPlayerShown);
+            AddToggle(shown, "Discord", "Discord", () => _settings.ShowDiscord, SetDiscordShown);
             int upTo = shown.Children.Count;
             AddToggle(shown, "VPN", "VPN", () => _settings.ShowVpn, on =>
             {
@@ -3010,7 +3016,7 @@ namespace EdgeMixer
         /// <summary>The app is back in the panel.</summary>
         void Unhide(string key)
         {
-            _settings.Hidden.RemoveAll(h => h.Key == key);
+            _settings.Unhide(key);
             Persist();
             foreach (var r in _resync) r();
         }

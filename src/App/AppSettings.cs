@@ -28,6 +28,9 @@ namespace EdgeMixer
         public bool ShowMic { get; set; } = true;
         /// <summary>The player in the column and in the cards of the apps that play (missing in older settings files: on).</summary>
         public bool ShowPlayer { get; set; } = true;
+        /// <summary>The rings of Discord, all its editions (missing in older settings files: on). It is the only way to hide them:
+        /// they are never in <see cref="Hidden"/>.</summary>
+        public bool ShowDiscord { get; set; } = true;
         /// <summary>The VPN button, if INCY or Happ is installed (missing in older settings files: on).</summary>
         public bool ShowVpn { get; set; } = true;
         /// <summary>The button "Лимиты AI", if Claude Code or Codex is installed (missing in older settings files: on).</summary>
@@ -95,8 +98,26 @@ namespace EdgeMixer
         [JsonExtensionData]
         public Dictionary<string, JsonElement> Unknown { get; set; }
 
-        /// <summary>Hidden from the panel. System sounds and the microphone have a switch of their own for it.</summary>
-        public bool IsHidden(string key) => key switch { "system" => !ShowSystem, "mic" => !ShowMic, _ => Hidden.Exists(h => h.Key == key) };
+        static bool OfDiscord(string key) => Array.IndexOf(AudioApp.DiscordKeys, key) >= 0;
+
+        /// <summary>Hidden from the panel. System sounds, the microphone and Discord have a switch of their own for it.</summary>
+        public bool IsHidden(string key) => key switch { "system" => !ShowSystem, "mic" => !ShowMic, _ => OfDiscord(key) ? !ShowDiscord : Hidden.Exists(h => h.Key == key) };
+
+        public void Hide(AudioApp app)
+        {
+            if (app.IsMic) ShowMic = false;
+            else if (app.IsSystem) ShowSystem = false;
+            else if (app.IsDiscord) ShowDiscord = false;
+            else Hidden.Add(new HiddenApp { Key = app.PinKey, Name = app.Name, Path = app.Path });
+        }
+
+        public void Unhide(string key)
+        {
+            if (key == "mic") ShowMic = true;
+            else if (key == "system") ShowSystem = true;
+            else if (OfDiscord(key)) ShowDiscord = true;
+            else Hidden.RemoveAll(h => h.Key == key);
+        }
 
         internal static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "EdgeMixer");
         static string FilePath => Path.Combine(Dir, "settings.json");
@@ -198,6 +219,7 @@ namespace EdgeMixer
             PlayerApp ??= "";
             Hotkeys ??= new Dictionary<string, string>();
             Hidden.RemoveAll(h => h == null || string.IsNullOrEmpty(h.Key) || h.Key == "master" || h.Key == "system");
+            if (Hidden.RemoveAll(h => OfDiscord(h.Key)) > 0) ShowDiscord = false;   // hidden before it had a switch
             Pinned.Remove("system");   // system sounds follow ShowSystem now, not a pin
         }
 
