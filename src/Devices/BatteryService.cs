@@ -64,6 +64,7 @@ namespace EdgeMixer
     /// <item>Razer wireless devices, asked directly over HID with Razer's own report protocol (the one OpenRazer
     /// documents) — works with or without Synapse;</item>
     /// <item>mice, keyboards, headsets and gamepads of many brands from a list of models, asked over HID, see <see cref="HidBattery"/>;</item>
+    /// <item>the Logitech G435 on its receiver, in silence only, see <see cref="G435Receiver"/>;</item>
     /// <item>gamepads on the Xbox Wireless Adapter, through XInput.</item>
     /// </list>
     /// A device without a known way to read its level is not listed. The log names it when its maker is one of those in the lists.
@@ -96,7 +97,7 @@ namespace EdgeMixer
                 times[i] = sw.ElapsedMilliseconds;
             });
             LastTimings = string.Join(", ", sources.Select((s, i) => s.name + " " + times[i] + " ms"));
-            return Together(results);
+            return Together(results, G435).ToList();
         }
 
         /// <summary>The same device may come from two sources: keeps the first entry per name (in source order).</summary>
