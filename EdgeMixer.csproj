@@ -9,11 +9,12 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <AssemblyName>EdgeMixer</AssemblyName>
+    <!-- the file and the process; the project and the folder of the settings keep the first name, EdgeMixer -->
+    <AssemblyName>Hubby</AssemblyName>
     <RootNamespace>EdgeMixer</RootNamespace>
     <ApplicationManifest>src\App\app.manifest</ApplicationManifest>
     <ApplicationIcon>src\App\app.ico</ApplicationIcon>
-    <Version>0.1.8</Version>
+    <Version>0.1.9</Version>
     <Product>Hubby</Product>
     <!-- the name in Task Manager and in the list of startup apps -->
     <AssemblyTitle>Hubby</AssemblyTitle>
