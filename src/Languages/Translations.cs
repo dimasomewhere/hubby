@@ -40,6 +40,18 @@ namespace EdgeMixer
                 "在网站上听音乐？请选择一个单独的浏览器，并只在其中打开音乐，例如在 Edge 中打开 Spotify。即使其他浏览器正在播放视频，播放器也会跟随它。它的音量也是独立的",
                 "ウェブサイトで音楽を聴く場合は、専用のブラウザーを選び、そこでは音楽だけを開いてください（例: Edge で Spotify）。別のブラウザーで動画を再生しても、プレーヤーはそのブラウザーのままです。音量も別々になります",
             },
+            ["Wave at the screen edge"] = new[] { "Welle am Bildschirmrand", "Onda en el borde de la pantalla", "Vague au bord de l’écran", "Onda sul bordo dello schermo", "Onda na borda da tela", "موجة عند حافة الشاشة", "屏幕边缘的波光", "画面端の波" },
+            ["Light runs along the folded strip every 7 seconds, even when nothing is playing"] = new[] { "Alle 7 Sekunden läuft Licht über den eingeklappten Streifen, auch wenn nichts abgespielt wird", "Una luz recorre la tira plegada cada 7 segundos, aunque no suene nada", "Une lumière parcourt la barre repliée toutes les 7 secondes, même quand rien n’est en lecture", "Una luce percorre la striscia chiusa ogni 7 secondi, anche quando non è in riproduzione nulla", "Uma luz percorre a faixa recolhida a cada 7 segundos, mesmo quando nada está tocando", "يمر الضوء على الشريط المطوي كل 7 ثوانٍ، حتى عندما لا يُشغَّل أي شيء", "每 7 秒有一道光掠过收起的细条，即使没有播放任何内容", "何も再生していないときも、7 秒ごとに折りたたんだバーを光が走ります" },
+            ["Wave color: "] = new[] { "Farbe der Welle: ", "Color de la onda: ", "Couleur de la vague : ", "Colore dell’onda: ", "Cor da onda: ", "لون الموجة: ", "波光颜色：", "波の色: " },
+            ["White"] = new[] { "Weiß", "Blanco", "Blanc", "Bianco", "Branco", "أبيض", "白色", "白" },
+            ["Lime"] = new[] { "Limette", "Lima", "Citron vert", "Lime", "Lima", "ليموني", "青柠色", "ライム" },
+            ["Green"] = new[] { "Grün", "Verde", "Vert", "Verde", "Verde", "أخضر", "绿色", "緑" },
+            ["Light blue"] = new[] { "Hellblau", "Celeste", "Bleu clair", "Azzurro", "Azul-claro", "أزرق فاتح", "浅蓝色", "水色" },
+            ["Blue"] = new[] { "Blau", "Azul", "Bleu", "Blu", "Azul", "أزرق", "蓝色", "青" },
+            ["Violet"] = new[] { "Violett", "Violeta", "Violet", "Viola", "Violeta", "بنفسجي", "紫色", "紫" },
+            ["Pink"] = new[] { "Rosa", "Rosa", "Rose", "Rosa", "Rosa", "وردي", "粉色", "ピンク" },
+            ["Orange"] = new[] { "Orange", "Naranja", "Orange", "Arancione", "Laranja", "برتقالي", "橙色", "オレンジ" },
+            ["Player gradient"] = new[] { "Farbverlauf des Players", "Degradado del reproductor", "Dégradé du lecteur", "Sfumatura del lettore", "Gradiente do player", "تدرّج المشغل", "播放器渐变色", "プレーヤーのグラデーション" },
             ["Adaptive colors"] = new[] { "Adaptive Farben", "Colores adaptables", "Couleurs adaptatives", "Colori adattivi", "Cores adaptáveis", "ألوان متكيفة", "自适应颜色", "アダプティブカラー" },
             ["The gradient takes its colors from the song’s cover"] = new[]
             {
@@ -49,6 +61,7 @@ namespace EdgeMixer
                 "渐变采用歌曲封面的颜色", "グラデーションは曲のジャケットの色になります",
             },
             ["Hidden apps"] = new[] { "Ausgeblendete Apps", "Apps ocultas", "Apps masquées", "App nascoste", "Apps ocultos", "التطبيقات المخفية", "隐藏的应用", "非表示のアプリ" },
+            ["No hidden apps"] = new[] { "Keine ausgeblendeten Apps", "No hay apps ocultas", "Aucune app masquée", "Nessuna app nascosta", "Nenhum app oculto", "لا توجد تطبيقات مخفية", "没有隐藏的应用", "非表示のアプリはありません" },
             ["Click an app to bring it back to the panel"] = new[]
             {
                 "Klicke auf eine App, um sie wieder im Panel anzuzeigen", "Haz clic en una app para devolverla al panel",
@@ -68,6 +81,7 @@ namespace EdgeMixer
             [", Solo"] = new[] { ", Solo", ", Solo", ", Solo", ", Solo", ", Solo", "، سولو", "，独奏", "、ソロ" },
             ["Open the window: "] = new[] { "Fenster öffnen: ", "Abrir la ventana: ", "Ouvrir la fenêtre : ", "Apri la finestra: ", "Abrir a janela: ", "فتح النافذة: ", "打开窗口：", "ウィンドウを開く: " },
             ["Mute"] = new[] { "Stumm", "Silenciar", "Muet", "Muto", "Silenciar", "كتم الصوت", "静音", "ミュート" },
+            ["Seek"] = new[] { "Wiedergabeposition", "Posición de reproducción", "Position de lecture", "Posizione di riproduzione", "Posição da reprodução", "موضع التشغيل", "播放进度", "再生位置" },
             ["Always show"] = new[] { "Immer anzeigen", "Mostrar siempre", "Toujours afficher", "Mostra sempre", "Mostrar sempre", "إظهار دائمًا", "始终显示", "常に表示" },
             ["Hide from panel"] = new[] { "Aus Panel ausblenden", "Ocultar del panel", "Masquer du panneau", "Nascondi dal pannello", "Ocultar do painel", "إخفاء من اللوحة", "从面板中隐藏", "パネルから隠す" },
             ["Show in panel again"] = new[] { "Wieder im Panel anzeigen", "Volver a mostrar en el panel", "Réafficher dans le panneau", "Mostra di nuovo nel pannello", "Mostrar novamente no painel", "إعادة الإظهار في اللوحة", "重新显示在面板中", "パネルに再表示" },
@@ -211,18 +225,19 @@ namespace EdgeMixer
             ["No other outputs"] = new[] { "Keine anderen Ausgaben", "No hay otras salidas", "Aucune autre sortie", "Nessun'altra uscita", "Nenhuma outra saída", "لا توجد مخارج أخرى", "没有其他输出", "ほかの出力はありません" },
             ["Press keys"] = new[] { "Tasten drücken", "Pulsa las teclas", "Appuyez sur les touches", "Premi i tasti", "Pressione as teclas", "اضغط المفاتيح", "按下按键", "キーを押してください" },
             ["None"] = new[] { "Keine", "Ninguno", "Aucun", "Nessuno", "Nenhum", "لا شيء", "无", "なし" },
-            ["Click a row and press the keys. Esc cancels, Backspace turns it off. “Taken” means that another program holds the keys."] = new[]
+            ["Click a row and press the keys. Esc cancels, Backspace turns it off."] = new[]
             {
-                "Klicken Sie auf eine Zeile und drücken Sie die Tasten. Esc bricht ab, Rücktaste schaltet aus. „Belegt“: Ein anderes Programm nutzt die Tasten.",
-                "Haz clic en una fila y pulsa las teclas. Esc cancela, Retroceso lo desactiva. «Ocupado»: otro programa usa esas teclas.",
-                "Cliquez sur une ligne et appuyez sur les touches. Échap annule, Retour arrière désactive. « Occupé » : un autre programme utilise ces touches.",
-                "Fai clic su una riga e premi i tasti. Esc annulla, Backspace disattiva. «Occupato»: un altro programma usa quei tasti.",
-                "Clique numa linha e pressione as teclas. Esc cancela, Backspace desativa. “Em uso”: outro programa usa essas teclas.",
-                "انقر على صف واضغط المفاتيح. Esc للإلغاء، وBackspace للإيقاف. «محجوز» يعني أن برنامجًا آخر يستخدم المفاتيح.",
-                "点击一行并按下按键。Esc 取消，Backspace 关闭。“已占用”表示其他程序正在使用该按键。",
-                "行をクリックしてキーを押します。Esc でキャンセル、Backspace でオフ。「使用中」は別のプログラムが使っているキーです。",
+                "Klicken Sie auf eine Zeile und drücken Sie die Tasten. Esc bricht ab, Rücktaste schaltet aus.",
+                "Haz clic en una fila y pulsa las teclas. Esc cancela, Retroceso lo desactiva.",
+                "Cliquez sur une ligne et appuyez sur les touches. Échap annule, Retour arrière désactive.",
+                "Fai clic su una riga e premi i tasti. Esc annulla, Backspace disattiva.",
+                "Clique numa linha e pressione as teclas. Esc cancela, Backspace desativa.",
+                "انقر على صف واضغط المفاتيح. Esc للإلغاء، وBackspace للإيقاف.",
+                "点击一行并按下按键。Esc 取消，Backspace 关闭。",
+                "行をクリックしてキーを押します。Esc でキャンセル、Backspace でオフ。",
             },
-            [" — taken"] = new[] { " — belegt", " — ocupado", " — occupé", " — occupato", " — em uso", " — محجوز", " — 已占用", " — 使用中" },
+            ["Taken by another program"] = new[] { "Von anderem Programm belegt", "En uso por otro programa", "Utilisé par un autre logiciel", "In uso in un altro programma", "Em uso por outro programa", "يستخدمه برنامج آخر", "已被其他程序占用", "別のプログラムが使用中" },
+            ["Space"] = new[] { "Leertaste", "Espacio", "Espace", "Spazio", "Espaço", "المسافة", "空格", "スペース" },
 
             // updates
             ["Update available"] = new[] { "Update verfügbar", "Actualización disponible", "Mise à jour disponible", "Aggiornamento disponibile", "Atualização disponível", "يتوفر تحديث", "有可用更新", "アップデートがあります" },
