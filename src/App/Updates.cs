@@ -23,7 +23,7 @@ namespace EdgeMixer
     public enum UpdateStep { None, Offered, Loading, Installing, NotLoaded, NotInstalled }
 
     /// <summary>
-    /// Asks the public repository of Hubby for a newer version, when the program starts and once a day. Nothing is
+    /// Asks the public repository of Hubby for a newer version, when the program starts, every four hours, after sleep and when the settings open. Nothing is
     /// downloaded before the user presses "Обновить". The file must have the size and the SHA-256 GitHub gave with the release, or it is
     /// deleted and never started. What was asked and told is kept in update.json beside the settings, not in them.
     /// Everything here runs on the UI thread, except the download itself.
@@ -34,7 +34,7 @@ namespace EdgeMixer
         public const string Repository = "dimasomewhere/hubby";
         static readonly Uri Latest = new Uri("https://api.github.com/repos/" + Repository + "/releases/latest");
         const long MaxSize = 1L << 30;
-        static readonly TimeSpan Day = TimeSpan.FromHours(24), Patience = TimeSpan.FromSeconds(30);
+        static readonly TimeSpan Patience = TimeSpan.FromSeconds(30), Minute = TimeSpan.FromMinutes(1), Often = TimeSpan.FromHours(4), Fresh = TimeSpan.FromMinutes(5);
 
         sealed class Kept
         {
@@ -101,15 +101,45 @@ namespace EdgeMixer
             }
         }
 
-        /// <summary>The first question at the start did not get through, or it is a day old.</summary>
-        public bool Due => _on && !(_kept.Checked is DateTime at && Now() - at < Day && Now() >= at && _asked);
-        bool _asked;
+        // of this run: the first question is always asked, whatever the last run knew
+        DateTime? _asked, _answered;   // when a question ended, and when one ended with an answer
+        int _missed;                   // questions without an answer since then
+
+        bool Free => _on && !_checking && Step is not (UpdateStep.Loading or UpdateStep.Installing);
+        /// <summary>That long ago, or never, or later than now: the clock was set back.</summary>
+        bool Past(DateTime? at, TimeSpan wait) => at is not DateTime t || Now() - t >= wait || Now() < t;
+        TimeSpan Pace => _missed switch { 0 => Often, 1 => Minute, 2 => TimeSpan.FromMinutes(5), _ => TimeSpan.FromHours(1) };
+
+        /// <summary>At the start and every four hours; without an answer after a minute, after five, then every hour.</summary>
+        public bool Due => Free && Past(_asked, Pace);
+        /// <summary>Somebody opens the settings: the answer may be five minutes old, and without one it is asked once a minute at most.</summary>
+        public bool DueInSettings => Free && Past(_answered, Fresh) && Past(_asked, Minute);
+        /// <summary>When to look at <see cref="Due"/> again: a minute at most, the clock may be changed meanwhile.</summary>
+        public TimeSpan Wait
+        {
+            get
+            {
+                if (!Free) return Minute;
+                if (Due) return TimeSpan.FromSeconds(1);
+                var left = _asked.Value + Pace - Now();
+                return left > Minute ? Minute : left < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : left;
+            }
+        }
+
+        /// <summary>The computer slept: what was known is old. Windows may say so more than once.</summary>
+        public void Woke()
+        {
+            if (!Past(_answered, Minute)) return;
+            _asked = null;
+            _missed = 0;
+        }
 
         /// <summary>Asks for the latest version. Without a network nothing is shown and nothing changes.</summary>
         public async Task Check()
         {
-            if (!_on || _checking || Step is UpdateStep.Loading or UpdateStep.Installing) return;
+            if (!Free) return;
             _checking = true;
+            bool answered = false;
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, Latest);
@@ -121,9 +151,9 @@ namespace EdgeMixer
                     answer.EnsureSuccessStatusCode();
                     text = await answer.Content.ReadAsStringAsync();
                 }
+                answered = true;
                 if (!_on || Step is UpdateStep.Loading or UpdateStep.Installing) return;   // meanwhile
                 var found = text == null ? null : Read(text);
-                _asked = true;
                 _kept.Checked = Now();
                 Save();
                 if (found != null && found.Version <= _current) found = null;
@@ -133,7 +163,12 @@ namespace EdgeMixer
             }
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException) { }   // no network, no answer: later
             catch (Exception ex) { Log.Error("Updates.Check", ex); }
-            finally { _checking = false; }
+            finally
+            {
+                _checking = false;
+                _asked = Now();
+                if (answered) { _answered = _asked; _missed = 0; } else _missed++;
+            }
         }
 
         /// <summary>The version has not been told about yet. Saying so counts once for each version.</summary>
