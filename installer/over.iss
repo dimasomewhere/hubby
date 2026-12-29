@@ -51,6 +51,13 @@ begin
   CloseHandle(H);
 end;
 
+// Its file, under the name of today or the one before 0.1.8.1.
+function IsHubby(FileName: String): Boolean;
+begin
+  FileName := ExtractFileName(FileName);
+  Result := (CompareText(FileName, '{#Exe}') = 0) or (CompareText(FileName, '{#OldExe}') = 0);
+end;
+
 function EachWindow(Wnd: HWND; Param: NativeInt): BOOL;
 var
   Name: String;
@@ -59,7 +66,7 @@ var
 begin
   Result := True;
   Name := ProgramOf(Wnd);
-  if CompareText(ExtractFileName(Name), '{#Exe}') <> 0 then exit;
+  if not IsHubby(Name) then exit;
   // the same words Windows says at the end of a session: Hubby puts Solo back, saves and leaves
   if Ask then SendMessageTimeout(Wnd, WM_QUERYENDSESSION, 0, ENDSESSION_CLOSEAPP, SMTO_ABORTIFHUNG, 3000, Answer);
   for I := 0 to GetArrayLength(Running_) - 1 do
@@ -90,6 +97,12 @@ begin
     Result := not CheckForMutexes('{#Mutex}') and ((Closed = '') or Free(Closed));
     if Result then exit;
     Sleep(200);
+    // one that has only just started, or a busy computer, may have missed it
+    if (I mod 10 = 0) and CheckForMutexes('{#Mutex}') then
+    begin
+      Look(True);
+      if (Closed = '') and (GetArrayLength(Running_) > 0) then Closed := Running_[0];
+    end;
   end;
 end;
 
@@ -111,7 +124,11 @@ var
   Key, Folder: String;
 begin
   Key := UninstallKey + ExpandConstant('{#emit SetupSetting("AppId")}') + '_is1';
-  if RegQueryStringValue(HKA, Key, 'InstallLocation', Folder) then Found := VersionOf(AddBackslash(Folder) + '{#Exe}');
+  if RegQueryStringValue(HKA, Key, 'InstallLocation', Folder) then
+  begin
+    Found := VersionOf(AddBackslash(Folder) + '{#Exe}');
+    if Found = '' then Found := VersionOf(AddBackslash(Folder) + '{#OldExe}');
+  end;
   if Found <> '' then exit;
   if CheckForMutexes('{#Mutex}') then
   begin
@@ -331,7 +348,7 @@ begin
   if Updating then exit;
   // two copies must not start with Windows: the entry goes over to the installed one
   Entry := Autostarted;
-  if (Entry <> '') and (CompareText(ExtractFileName(Entry), '{#Exe}') = 0) and (CompareText(Entry, ExpandConstant('{app}\{#Exe}')) <> 0) then
+  if (Entry <> '') and IsHubby(Entry) and (CompareText(Entry, ExpandConstant('{app}\{#Exe}')) <> 0) then
     RegWriteStringValue(HKEY_CURRENT_USER, RunKey, '{#RunValue}', '"' + ExpandConstant('{app}\{#Exe}') + '"');
 end;
 
@@ -342,6 +359,7 @@ var
   Code: Integer;
   What: String;
 begin
+  if not Done then PutBack;
   if (Closed = '') or Updating or (Done and not WizardSilent) then exit;
   if Done then What := ExpandConstant('{app}\{#Exe}') else What := Closed;
   if FileExists(What) and not CheckForMutexes('{#Mutex}') then Exec(What, '', ExtractFileDir(What), SW_SHOWNORMAL, ewNoWait, Code);

@@ -1,6 +1,6 @@
-; The update from the program itself (UpdateService.Arguments): /HUBBYUPDATE=<the running EdgeMixer.exe>, without a window.
-; Setup waits until that program has closed, and in the end starts the new one, or the same one if nothing was installed.
-; Mutex: the one the program holds while it runs.
+// The update from the program itself (UpdateService.Arguments): /HUBBYUPDATE=<the running Hubby.exe, before 0.1.8.1 EdgeMixer.exe>, without a window.
+// Setup waits until that program has closed, and in the end starts the new one, or the same one if nothing was installed.
+// Mutex: the one the program holds while it runs.
 
 [Run]
 Filename: "{app}\{#Exe}"; Flags: nowait; Check: Updating
@@ -57,6 +57,7 @@ procedure DeinitializeSetup;
 var
   Code: Integer;
 begin
+  if not Installed then PutBack;
   if Updating and not Installed and not CheckForMutexes('{#Mutex}') and FileExists(Running) then
     Exec(Running, '', ExtractFileDir(Running), SW_SHOWNORMAL, ewNoWait, Code);
 end;
