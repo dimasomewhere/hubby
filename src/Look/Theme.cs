@@ -24,6 +24,8 @@ namespace EdgeMixer
         public const double PanelTop = 18, PanelBody = PanelTop + Button + 18, PanelFooter = CardInside + Ring + G;
         // a frame stands in line with the title, CardEdge from the rounded side and G from the other; CardInside to its text
         public const double FramePad = CardInside;
+        // between two frames where one follows the other directly, and their corners; a caption keeps CardInside to the next frame
+        public const double FrameGap = 8, FrameRadius = 14;
 
         public const double Ring = 46;          // every round control: app rings, master ring, gear
         public const double RingStroke = 3.5;
@@ -55,6 +57,8 @@ namespace EdgeMixer
         /// <summary>Secondary Label: explanations and secondary values. 60 % in dark mode; 78 % in light mode, where Apple's
         /// 60 % gives small text a contrast of only 3.3 instead of 4.5.</summary>
         public static readonly SolidColorBrush Text2 = new SolidColorBrush();
+        /// <summary>The value at the end of a row: solid #ACACAC in the dark theme, a little more contrast than <see cref="Text2"/>, which it is everywhere else.</summary>
+        public static readonly SolidColorBrush Value = new SolidColorBrush();
         /// <summary>Tertiary Label (30%): less important text and idle glyphs.</summary>
         public static readonly SolidColorBrush Text3 = new SolidColorBrush();
         /// <summary>Quaternary Label (18%): barely visible text.</summary>
@@ -83,12 +87,23 @@ namespace EdgeMixer
         public static readonly SolidColorBrush TabIdle = new SolidColorBrush();
         /// <summary>iOS-style grouped list: the rounded cell background and the hairline between rows.</summary>
         public static readonly SolidColorBrush Cell = new SolidColorBrush();
-        /// <summary>The frame of a device and the ring in it: lighter than the panel in the dark theme and on glass, where a dark one would not be seen.</summary>
+        /// <summary>The frame of a device and the ring in it: in the dark theme the frame of every group, on glass a lighter one, where a dark one would not be seen.</summary>
         public static readonly SolidColorBrush DeviceCell = new SolidColorBrush(), DeviceTrack = new SolidColorBrush();
         public static readonly SolidColorBrush CellHover = new SolidColorBrush();
+        /// <summary>A row while it is pressed. Only the dark theme has a colour of its own for it, elsewhere it stays as under the pointer.</summary>
+        public static readonly SolidColorBrush CellPress = new SolidColorBrush();
+        /// <summary>What a background that is <paramref name="lit"/> under the pointer becomes while it is pressed.</summary>
+        public static Brush Pressed(Brush lit) => lit == Veil ? VeilPress : Current == 0 ? CellPress : lit;
+        /// <summary>A row under the pointer that lies on the card itself or on the gradient of the player, not in a frame: what is under it shows through.
+        /// White at 5 % keeps white text on the brightest gradient at 4.5 : 1.</summary>
+        public static readonly SolidColorBrush Veil = new SolidColorBrush(), VeilPress = new SolidColorBrush();
+        /// <summary>A key of a shortcut: seen on a row at rest, under the pointer and pressed.</summary>
+        public static readonly SolidColorBrush Keycap = new SolidColorBrush();
         public static readonly SolidColorBrush Sep = new SolidColorBrush();
 
-        /// <summary>A switch that is on: the blue of the logo in every theme, with a white knob.</summary>
+        /// <summary>The blue of the logo: the ring of a VPN that is on, the dot of a new version.</summary>
+        public static readonly SolidColorBrush Accent = new SolidColorBrush();
+        /// <summary>A switch that is on or off: solid greys with a white knob. On a light ground the darker one is on, so that it stands out there too.</summary>
         public static readonly SolidColorBrush ToggleOn = new SolidColorBrush();
         /// <summary>The charge of a device that is not low.</summary>
         public static readonly SolidColorBrush Charge = new SolidColorBrush();
@@ -112,6 +127,12 @@ namespace EdgeMixer
         public static int Current { get; private set; } = -1;
         public static event Action Changed;
 
+        /// <summary>The dot of the folded handle.</summary>
+        public static Color HandleDot => HighContrast ? Text.Color : Current == 2 ? C(0x3A3A3A) : Colors.White;
+        /// <summary>A strip of glass as thin as the folded handle cannot be seen, so it is painted: 3 : 1 to black and to white behind it, and to the white dot on it.</summary>
+        public static readonly Color HandleGlass = C(0x6A6A6A);
+        public const double HandleGlassTint = 0.85;
+
         /// <summary>"Стекло": a see-through dark panel.</summary>
         public static bool Glass => Current == 3;
         /// <summary>Fill of the panel's body.</summary>
@@ -131,7 +152,7 @@ namespace EdgeMixer
             if (HighContrast) return Text.Color;
             if (Current == 2) return Visible(c, 4.5);
             var d = c;
-            for (double k = 0; k < 1 && Contrast(d, C(0x222224)) < 4.5; k += 0.02) d = Ui.Mix(c, Colors.White, k);
+            for (double k = 0; k < 1 && Contrast(d, C(0x1A1A1A)) < 4.5; k += 0.02) d = Ui.Mix(c, Colors.White, k);
             return d;
         }
 
@@ -209,9 +230,9 @@ namespace EdgeMixer
                 default: // black
                     Current = 0;
                     Set(bg: 0x121212, track: 0x2C2C30, disc: 0x1B1B1D,
-                        chip: 0x242426, chipHover: 0x323235, seg: 0x1A1A1C, segPill: 0x323235, line: 0x2A2A2D,
+                        chip: 0x242424, chipHover: 0x323235, seg: 0x1A1A1C, segPill: 0x323235, line: 0x2A2A2D,
                         btnBg: 0xFFFFFF, btnHover: 0xE8E8EC, btnFg: 0x121212, knob: 0xFFFFFF, dot: 0x3A3A40);
-                    SetCells(cell: 0x222224, cellHover: 0x2C2C2F, sep: 0x343437);
+                    SetCells(cell: 0x1A1A1A, cellHover: 0x242424, sep: 0x343437);
                     break;
             }
             SetLabels(dark: Current != 2);   // dark theme is dark mode, white is light mode
@@ -226,13 +247,18 @@ namespace EdgeMixer
             {
                 Text2.Color = TabIdle.Color = A(0xFFFFFF, 0.9);   // 4.5 : 1 even over a white window
                 Text3.Color = A(0xFFFFFF, 0.5);
-                ToggleOff.Color = A(0xFFFFFF, 0.22);
+                ToggleOff.Color = C(0x5A5A5A);   // over a white window the glass is about #3B3B3B: the grey of the dark theme would be lost in it
             }
             bool plain = HighContrast || Current == 2;
             ArtText2.Color = HighContrast ? Text2.Color : plain ? C(0x3C3C43) : A(0xFFFFFF, 0.94);
             ArtRail.Color = plain ? Rail.Color : A(0xFFFFFF, 0.28);
-            DeviceCell.Color = plain ? Cell.Color : Glass ? A(0xFFFFFF, 0.09) : C(0x2A2A2D);
+            DeviceCell.Color = plain ? Cell.Color : Glass ? A(0xFFFFFF, 0.09) : C(0x1A1A1A);
             DeviceTrack.Color = plain ? Track.Color : A(0xFFFFFF, 0.2);
+            Value.Color = Current == 0 ? C(0xACACAC) : Text2.Color;
+            Keycap.Color = HighContrast ? ChipHover.Color : Glass ? Chip.Color : C(Current == 2 ? 0xDDDDDDu : 0x303030u);
+            CellPress.Color = Current == 0 ? C(0x292929) : CellHover.Color;
+            Veil.Color = HighContrast ? CellHover.Color : Current == 2 ? A(0x000000, 0.04) : A(0xFFFFFF, 0.05);
+            VeilPress.Color = Current == 0 ? A(0xFFFFFF, 0.08) : Veil.Color;
             Changed?.Invoke();
         }
 
@@ -250,7 +276,7 @@ namespace EdgeMixer
             Text.Color = Text2.Color = TabIdle.Color = Ink.Color = Knob.Color = Dot.Color = BtnBg.Color = text;
             Text3.Color = Text4.Color = Placeholder.Color = grey;
             OnInk.Color = BtnFg.Color = bg;
-            Focus.Color = ToggleOn.Color = Charge.Color = BatteryLow.Color = high;
+            Focus.Color = Accent.Color = ToggleOn.Color = Charge.Color = BatteryLow.Color = high;
             Cell.Color = Step(0.08); Seg.Color = Step(0.1); Chip.Color = Step(0.15); CellHover.Color = Step(0.18);
             ChipHover.Color = SegPill.Color = Step(0.28);
             double line = 0.3;
@@ -272,9 +298,10 @@ namespace EdgeMixer
             OnInk.Color = dark ? Color.FromRgb(0x14, 0x14, 0x16) : Colors.White;
             Ink.Color = dark ? Colors.White : Color.FromRgb(0x4A, 0x4A, 0x50);
             Focus.Color = C(dark ? 0x4DA3FFu : 0x0066CCu);
-            ToggleOn.Color = C(0x4259FF);
+            Accent.Color = C(0x4259FF);
+            ToggleOn.Color = C(dark ? 0x9A9A9Au : 0x3A3A3Au);
             Charge.Color = C(dark ? 0x30D158u : 0x34C759u);
-            ToggleOff.Color = C(dark ? 0x39393Du : 0x8A8A90u);   // 3 : 1 on a light cell
+            ToggleOff.Color = C(dark ? 0x3A3A3Au : 0x8A8A8Au);   // 3 : 1 on a light cell
             BatteryLow.Color = C(dark ? 0xFF453Au : 0xFF3B30u);
         }
 
