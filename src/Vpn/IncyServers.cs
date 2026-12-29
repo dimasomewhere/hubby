@@ -45,7 +45,35 @@ namespace EdgeMixer
             string Text(string name) => prefs.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             var marks = prefs.RootElement.TryGetProperty("favoriteFingerprints", out var list) && list.ValueKind == JsonValueKind.Array
                 ? list.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString()).ToHashSet() : new HashSet<string>();
-            return (Servers(Base, marks), Text("selectedServerId"), Text("tunnelMode") is string mode && mode != "SYSTEM_PROXY");
+            return (Servers(Base, marks), Text("selectedServerId"), Mode(prefs.RootElement).Tunnel);
+        }
+
+        /// <summary>How INCY takes the traffic: SYSTEM_PROXY, TUN or PROXY_ONLY ("Server" in its window). In the last one it changes
+        /// nothing in Windows and only opens the port of its settings; that port is told here, 0 in the other modes.</summary>
+        public static (bool Tunnel, int ServerPort) Mode(JsonElement prefs)
+        {
+            string mode = prefs.TryGetProperty("tunnelMode", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+            bool server = mode == "PROXY_ONLY";
+            return (mode != null && mode != "SYSTEM_PROXY" && !server,
+                    server && prefs.TryGetProperty("socksPort", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out int port) && port is > 0 and < 65536 ? port : 0);
+        }
+
+        static DateTime _portStamp;
+        static int _port;
+
+        /// <summary>The port INCY opens in its server mode when it is connected, 0 in the other modes. Read anew when its settings change.</summary>
+        public static int ServerPort()
+        {
+            var stamp = File.GetLastWriteTimeUtc(Prefs);
+            if (stamp == _portStamp) return _port;
+            try
+            {
+                using var stream = new FileStream(Prefs, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var prefs = JsonDocument.Parse(stream);
+                (_port, _portStamp) = (Mode(prefs.RootElement).ServerPort, stamp);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }   // INCY is writing it: the next look reads it
+            return _port;
         }
 
         static readonly string[] Columns =
