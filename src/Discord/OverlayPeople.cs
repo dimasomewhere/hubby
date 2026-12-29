@@ -26,13 +26,19 @@ namespace EdgeMixer
             public string Id;
             public StackPanel Root;
             public TextBlock Name;
+            public SolidColorBrush Ink;
             public MiniSlider Slider;
+            public VolumeIcon Sign;      // a click turns the sound of this person off for the user alone
+            public Tween Silent;         // 0…1, null until the row is shown for the first time
+            public double Loud = 100;    // the last volume that could be heard
+            public string Spoken;
         }
 
         DiscordVoice _discord;
         List<VoicePerson> _testPeople;   // snapshots and the self-test
         StackPanel _hcPeople, _peopleList;
         Canvas _peopleView;
+        TextBlock _peopleHead;
         Border _peopleBar, _peopleThumb;
         double _peopleScroll;
         double _peopleRoom = double.MaxValue;   // how high the list may be
@@ -68,7 +74,7 @@ namespace EdgeMixer
         void BuildPeople()
         {
             _hcPeople = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
-            var head = Loc.Bind(Ui.Styled("", Ui.Style.Footnote, Theme.Text2), "В голосовом канале", "In the voice channel");
+            var head = _peopleHead = Loc.Bind(Ui.Styled("", Ui.Style.Footnote, Theme.Text2), "В голосовом канале", "In the voice channel");
             head.Height = SubH;
             head.Margin = new Thickness(0, Gap, 0, Gap);
             _hcPeople.Children.Add(head);
@@ -161,10 +167,13 @@ namespace EdgeMixer
             {
                 if (people.FirstOrDefault(p => p.Id == r.Id) is not VoicePerson p) continue;
                 if (r.Name.Text != p.Name) { r.Name.Text = p.Name; AutomationProperties.SetName(r.Slider, p.Name); }
-                r.Slider.Tint(p.Mute ? Theme.MutedFill(Theme.Text3.Color) : app.Mono ? Theme.Ink.Color : app.Accent, p.Mute ? 1 : 0);
-                r.Slider.SetValue(p.Volume / LoudestPerson);
+                string spoken = p.Name + Loc.S(", выключить звук", ", mute");
+                if (r.Spoken != spoken) AutomationProperties.SetName(r.Sign, r.Spoken = spoken);
+                r.Slider.Rail = OnArt ? Theme.ArtRail : Theme.Rail;
+                r.Sign.OnArt = OnArt;
+                ShowPerson(r, p, app);
             }
-            int at = _keys ? _personRows.FindIndex(r => r.Slider == _focus) : -1;
+            int at = _keys ? _personRows.FindIndex(r => r.Slider == _focus || r.Sign == _focus) : -1;
             if (at >= 0)   // the keyboard went to a row that is cut off
             {
                 double top = at * PersonPitch;
@@ -174,6 +183,51 @@ namespace EdgeMixer
             Canvas.SetTop(_peopleList, -_peopleScroll);
             PlaceThumb(height);
             FadePeople(height, _peopleScroll, hidden - _peopleScroll);   // it fades out where it goes on
+        }
+
+        /// <summary>As on the other sliders: without sound the line is empty and the name grey, the volume itself is kept.</summary>
+        static void ShowPerson(PersonRow r, VoicePerson p, AudioApp app)
+        {
+            double to = p.Mute ? 1 : 0, volume = p.Volume / LoudestPerson;
+            bool known = r.Silent != null;
+            r.Silent ??= new Tween(to);
+            if (Math.Round(p.Volume) > 0) r.Loud = p.Volume;
+            if (r.Silent.Target != to)
+            {
+                if (p.Mute && p.Volume > 0) r.Slider.Hush();
+                r.Silent.Go(to, p.Mute ? 220 : 180, always: true);
+            }
+            double v = r.Silent.Value;
+            r.Slider.Tint(Ui.Mix(app.Mono ? Theme.Ink.Color : app.Accent, Theme.MutedFill(Theme.Text3.Color), v), v);
+            r.Slider.Muted = v;
+            r.Ink.Color = Ui.Mix(Theme.Text.Color, Theme.MutedName, v);
+            if (!p.Mute && v > 0) r.Slider.Show(volume * (1 - v));   // on its way back it tells the volume, and for a moment after
+            else r.Slider.SetValue(volume * (1 - v));
+            r.Sign.Show(p.Volume / 100, p.Mute, false, known);
+            r.Sign.Opacity = 1 - 0.35 * v;
+        }
+
+        bool StepPeople(double dt)
+        {
+            bool moving = false;
+            foreach (var r in _personRows) moving |= r.Sign.Step(dt) | r.Silent?.Step(dt) == true;
+            return moving;
+        }
+
+        void TurnPerson(PersonRow r)
+        {
+            if (People().FirstOrDefault(p => p.Id == r.Id) is not VoicePerson p) return;
+            if (Math.Round(p.Volume) == 0) SetPerson(p.Id, r.Loud, false);   // crossed out because it was turned down to 0
+            else SetPerson(p.Id, null, !p.Mute);
+            Wake();
+        }
+
+        /// <param name="volume">null: as it is</param>
+        void SetPerson(string id, double? volume, bool mute)
+        {
+            if (_testPeople != null) _testPeople = _testPeople.Select(p => p.Id == id ? p with { Volume = volume ?? p.Volume, Mute = mute } : p).ToList();
+            else if (volume is double v) _discord?.SetVolume(id, v);
+            else _discord?.SetMute(id, mute);
         }
 
         double _fadeH, _fadeTop, _fadeEnd;
@@ -194,17 +248,23 @@ namespace EdgeMixer
 
         PersonRow MakePerson(string id)
         {
-            var name = Ui.Styled("", Ui.Style.Body, Theme.Text);
+            var ink = new SolidColorBrush(Theme.Text.Color);
+            var name = Ui.Styled("", Ui.Style.Body, ink);
             name.Height = StreamLabelH;
             name.TextTrimming = TextTrimming.CharacterEllipsis;
-            var slider = new MiniSlider(Colors.White) { Height = SliderH + 12, Margin = new Thickness(0, NameGap - 6, 0, -6), WheelAsScroll = true, Inside = true, Max = LoudestPerson / 100 };
+            var slider = new MiniSlider(Colors.White) { Height = SliderH + 12, Margin = new Thickness(VolumeIcon.Room, 0, 0, 0), WheelAsScroll = true, Inside = true, Max = LoudestPerson / 100 };
+            var row = new PersonRow { Id = id, Name = name, Ink = ink, Slider = slider };
             slider.ValueChanged += v =>
             {
-                double volume = v * LoudestPerson;
-                if (_testPeople != null) _testPeople = _testPeople.Select(p => p.Id == id ? p with { Volume = volume, Mute = false } : p).ToList();
-                else _discord?.SetVolume(id, volume);
+                SetPerson(id, v * LoudestPerson, false);
+                row.Silent?.Snap(0);   // the fill ends where it was put
             };
-            return new PersonRow { Id = id, Name = name, Slider = slider, Root = new StackPanel { Margin = new Thickness(0, 0, 0, StreamGap), Background = Brushes.Transparent, Children = { name, slider } } };
+            slider.Real = () => (People().FirstOrDefault(p => p.Id == id)?.Volume ?? 0) / LoudestPerson;
+            row.Sign = new VolumeIcon(() => TurnPerson(row)) { Height = slider.Height, VerticalAlignment = VerticalAlignment.Center };
+            Access.Of(row.Sign).PadY = -2;   // the frame of the focus is no higher than on the other signs
+            var line = new Grid { Height = slider.Height, Margin = new Thickness(0, NameGap - 6, 0, -6), Children = { slider, row.Sign } };
+            row.Root = new StackPanel { Margin = new Thickness(0, 0, 0, StreamGap), Background = Brushes.Transparent, Children = { name, line } };
+            return row;
         }
 
         /// <summary>The switch in the settings, and the start of EdgeMixer with it on. The switch is the user's alone: Discord
