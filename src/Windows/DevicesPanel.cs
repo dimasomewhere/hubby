@@ -13,7 +13,7 @@ namespace EdgeMixer
     /// </summary>
     sealed class DevicesPanel : Canvas
     {
-        public const double TotalW = 448;   // as wide as the settings
+        public const double TotalW = 448;
         const double PadL = Dim.CardEdge, W = TotalW - PadL - Dim.G, RowH = Dim.Ring + 10, Gap = Dim.FrameGap, Pitch = RowH + Gap, Radius = Dim.FrameRadius;
         const double RingX = Dim.FramePad, NameX = RingX + Dim.Ring + Dim.Gap, PadR = Dim.FramePad, PercentW = 44, NameW = W - NameX - Dim.Gap - PercentW - PadR;
         /// <summary>How much wider the padding on the side of the rounded end is.</summary>

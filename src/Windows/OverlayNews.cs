@@ -142,7 +142,8 @@ namespace EdgeMixer
         bool Covered()
         {
             if (_testCovered is bool told) return told;
-            var beside = _root.PointToScreen(new Point(Edge - 1, _colCY.Value));
+            // next to the open column, which is a window of this program itself
+            var beside = _root.PointToScreen(new Point(Edge - (_expanded ? Dim.ColW + 30 : 1), _colCY.Value));
             return FullscreenAt(new POINT { X = (int)beside.X, Y = (int)beside.Y });
         }
 
@@ -333,6 +334,10 @@ namespace EdgeMixer
         /// <summary>Where the words are laid out for. They move over only while they are not seen.</summary>
         NewsAt _newsAt;
         News _told;                 // what the open panel tells or is about to
+        /// <summary>The footer button it comes out of: the devices, or the limits of AI for what they tell.</summary>
+        int _newsFrom = 1;
+        double NewsUp => ButtonUp(_newsFrom);
+        int NewsButton => _told?.About is AiNews && _aiShown ? AiAt : 1;
         double _toldFor, _toldWait; // seconds it has been seen, and has waited for a drag to end
         const double NewsTime = 3, NewsGlance = 1.5, NewsSeen = 0.4, NewsPatience = 10;
         CardMode _mode;
@@ -360,7 +365,7 @@ namespace EdgeMixer
         bool PlaceNews(double center, CardMode mode, bool any, double top, double bottom)
         {
             var beside = (mode, _hovered);
-            bool wanted = _told != null && _newsAt == NewsAt.Button && _expanded && !PanelOpen && _settingsFade.Value < 0.1;
+            bool wanted = _told != null && _newsFrom == NewsButton && _newsAt == NewsAt.Button && _expanded && !PanelOpen && _settingsFade.Value < 0.1;
             bool near = wanted && any && bottom + NewsGap > center - DropH / 2 && top - NewsGap < center + DropH / 2;
             if (near && !_newsOut) wanted = near = !Dragging;
             else if (near && !_newsCovers && beside == _newsBeside)
@@ -403,13 +408,14 @@ namespace EdgeMixer
             _dropNews = _told = n;
             if (more) _toldFor = Math.Min(_toldFor, NewsTime - NewsGlance);   // time to read the charge
             else { _toldFor = _toldWait = 0; _newsCut = false; }
-            if (_newsAt is NewsAt.Button or NewsAt.Panel) LayNews(n, _newsAt == NewsAt.Panel, TabRoom);
-            if (!more)
+            if (_newsAt == NewsAt.Panel || _newsAt == NewsAt.Button && _newsFrom == NewsButton) LayNews(n, _newsAt == NewsAt.Panel, TabRoom);
+            if (!more && _newsFrom == NewsButton)
             {
                 _newsIcon.Children.Clear();
                 _newsIcon.Children.Add(new VectorIcon(n.Icon, 22, n.Gone ? Theme.Text2 : Theme.Ink));
                 _newsRun.Snap(n.Gone ? 1 : 0);
             }
+            if (_newsFrom != NewsButton) { Wake(); return; }
             _newsArc.Stroke = n.Arc;
             if (_newsRun.Target != n.Level) _newsRun.Go(n.Level, 700);
             Wake();
@@ -426,8 +432,25 @@ namespace EdgeMixer
 
         bool StillTold(object about) => (_dropOut || _told != null) && ReferenceEquals(_dropNews?.About, about);
 
+        /// <summary>The news belongs to another button: what is out of this one folds first.</summary>
+        void ChangeButton()
+        {
+            if (_told == null || _newsFrom == NewsButton || _newsW.Value > 0.5 || _newsT.Value > 0.01) return;
+            _newsFrom = NewsButton;
+            _batIcon.Opacity = _aiIcon.Opacity = 1;
+            Grid from = _newsFrom == 1 ? _aiBtn : _batBtn, to = _newsFrom == 1 ? _batBtn : _aiBtn;
+            foreach (var part in new UIElement[] { _newsArc, _newsIcon }) { from.Children.Remove(part); to.Children.Insert(to.Children.IndexOf(_newsFrom == 1 ? _batIcon : _aiIcon) + 1, part); }
+            if (_newsAt == NewsAt.Button) _newsAt = NewsAt.None;   // the words are laid out anew
+            _newsIcon.Children.Clear();
+            _newsIcon.Children.Add(new VectorIcon(_told.Icon, 22, _told.Gone ? Theme.Text2 : Theme.Ink));
+            _newsRun.Snap(_told.Gone ? 1 : 0);
+            _newsArc.Stroke = _told.Arc;
+            _newsRun.Go(_told.Level, 700);
+        }
+
         void SettleNews()
         {
+            ChangeButton();
             if (_drop.Visibility == Visibility.Visible || _dropOut) return;
             var at = _told == null || !_expanded ? NewsAt.None : PanelOpen ? NewsAt.Panel : NewsAt.Button;
             if (at == _newsAt) return;
@@ -477,14 +500,15 @@ namespace EdgeMixer
                     return true;
                 }
             }
-            _newsT.Target = _told != null && _expanded ? 1 : 0;
+            _newsT.Target = _told != null && _expanded && _newsFrom == NewsButton ? 1 : 0;
             bool moving = _newsT.Step(dt) | _newsRun.Step(dt) | _tab.Step(dt);
-            if (!moving) return false;
+            if (!moving) return _told != null && _expanded;   // its time runs with the frames, also when the column rests ("Отображать всегда")
             double t = Math.Clamp(_newsT.Value, 0, 1);
-            _batIcon.Opacity = 1 - Math.Min(1, 1.4 * t);
+            var own = _newsFrom == 1 ? _batIcon : _aiIcon;
+            own.Opacity = 1 - Math.Min(1, 1.4 * t);
             _newsIcon.Opacity = t;
             _newsArc.Opacity = Math.Min(1, 1.5 * t);
-            Scale(_batIcon, 1 - 0.5 * t);
+            Scale(own, 1 - 0.5 * t);
             Scale(_newsIcon, 0.5 + 0.5 * Math.Max(0, _newsT.Value));
             _newsArc.Data = RingItem.Arc(_newsRun.Value);
             return true;

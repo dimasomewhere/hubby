@@ -256,14 +256,23 @@ namespace EdgeMixer
         Lighting _light;
         bool _main, _usable = true;
 
-        public TextButton(bool main, Action click)
+        const double SignGap = 6;
+        readonly VectorIcon _sign;
+
+        /// <param name="sign">A small sign before the word.</param>
+        public TextButton(bool main, Action click, IconKind? sign = null, double size = 0)
         {
             Height = Dim.TextButton;
             CornerRadius = new CornerRadius(Dim.TextButton / 2);
             Padding = new Thickness(Dim.TextButtonPad, 0, Dim.TextButtonPad, 0);
             VerticalAlignment = VerticalAlignment.Center;
             HorizontalAlignment = HorizontalAlignment.Left;
-            Child = _word;
+            if (sign is not IconKind kind) Child = _word;
+            else
+            {
+                _sign = new VectorIcon(kind, size, Theme.Text) { Margin = new Thickness(0, 0, SignGap, 0), VerticalAlignment = VerticalAlignment.Center };
+                Child = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { _sign, _word } };
+            }
             _main = main;
             Ui.Click(this, () => { if (_usable) click(); }, Ui.Lights(this, l => { _light = l; Paint(); }, () => _usable));
             var a = Access.Of(this);
@@ -274,6 +283,8 @@ namespace EdgeMixer
         }
 
         public string Word { get => _word.Text; set => _word.Text = value; }
+        /// <summary>How wide it is without the room at its sides.</summary>
+        public double Bare => Ui.Wanted(_word).Width + (_sign == null ? 0 : _sign.Width + SignGap);
         public Brush Ink => _word.Foreground;
         public bool Main { get => _main; set { if (_main == value) return; _main = value; Paint(); } }
         public bool Usable
@@ -298,6 +309,7 @@ namespace EdgeMixer
                 _ => _main ? Theme.BtnBg : Theme.SideBg,
             };
             _word.Foreground = !_usable ? Theme.Text3 : _main ? Theme.BtnFg : Theme.Text;
+            if (_sign != null) _sign.Brush = _word.Foreground;
         }
     }
 
@@ -1337,7 +1349,8 @@ namespace EdgeMixer
     public enum IconKind { Speaker, SpeakerWaves, Bell, AppTile, Close, Pin, Check, ChevronDown, RowChevron, Gear, Dots,
                            Battery, Laptop, Mouse, Keyboard, Headphones, Gamepad, Phone,
                            AirPodLeft, AirPodRight, AirPodsCase, MagicMouse, Trackpad,
-                           Play, Pause, Next, Previous, Sliders, AppDashed, MusicNote, BatteryEmpty, Mic, Drive, Shield, ShieldOn, Download, Windows }
+                           Play, Pause, Next, Previous, Sliders, AppDashed, MusicNote, BatteryEmpty, Mic, Drive, Shield, ShieldOn, Download, Windows, Gauge,
+                           Squares, HalfCircle, SideStrip, Globe, Info, Issue, Bubble, Tag, Heart, ArrowOut, GitHub }
 
     /// <summary>
     /// The sign left of a volume slider: a speaker with one wave up to 30 %, two up to 60 %, three above, and a cross when
@@ -1502,7 +1515,19 @@ namespace EdgeMixer
         const string TrackpadBody = "M3,2.2 H13 C14.2,2.2 15,3 15,4.2 V11.8 C15,13 14.2,13.8 13,13.8 H3 C1.8,13.8 1,13 1,11.8 V4.2 C1,3 1.8,2.2 3,2.2 Z M2.6,3.8 V12.2 H13.4 V3.8 Z";
         const string PhoneBody = "M5.4,1 H10.6 C11.6,1 12.3,1.7 12.3,2.7 V13.3 C12.3,14.3 11.6,15 10.6,15 H5.4 C4.4,15 3.7,14.3 3.7,13.3 V2.7 C3.7,1.7 4.4,1 5.4,1 Z M6.8,12.6 H9.2 V13.4 H6.8 Z";
 
-        /// <summary>Every stroke renders at 2 px, matching the semibold text next to the icons; only the chevron of a row is thinner.</summary>
+        // the sections of the settings and "О программе"
+        const string FourSquares = "M3.2,1.8 H6 A1.4,1.4 0 0 1 7.4,3.2 V6 A1.4,1.4 0 0 1 6,7.4 H3.2 A1.4,1.4 0 0 1 1.8,6 V3.2 A1.4,1.4 0 0 1 3.2,1.8 Z M10,1.8 H12.8 A1.4,1.4 0 0 1 14.2,3.2 V6 A1.4,1.4 0 0 1 12.8,7.4 H10 A1.4,1.4 0 0 1 8.6,6 V3.2 A1.4,1.4 0 0 1 10,1.8 Z M3.2,8.6 H6 A1.4,1.4 0 0 1 7.4,10 V12.8 A1.4,1.4 0 0 1 6,14.2 H3.2 A1.4,1.4 0 0 1 1.8,12.8 V10 A1.4,1.4 0 0 1 3.2,8.6 Z M10,8.6 H12.8 A1.4,1.4 0 0 1 14.2,10 V12.8 A1.4,1.4 0 0 1 12.8,14.2 H10 A1.4,1.4 0 0 1 8.6,12.8 V10 A1.4,1.4 0 0 1 10,8.6 Z";
+        const string Circle = "M14.2,8 A6.2,6.2 0 1 1 1.8,8 A6.2,6.2 0 1 1 14.2,8 Z";
+        const string Screen = "M3.8,2.8 H12.2 C13.4,2.8 14.2,3.6 14.2,4.8 V11.2 C14.2,12.4 13.4,13.2 12.2,13.2 H3.8 C2.6,13.2 1.8,12.4 1.8,11.2 V4.8 C1.8,3.6 2.6,2.8 3.8,2.8 Z";
+        const string ScreenStrip = "M10.4,5.2 H11.3 C11.7,5.2 12,5.5 12,5.9 V10.1 C12,10.5 11.7,10.8 11.3,10.8 H10.4 C10,10.8 9.7,10.5 9.7,10.1 V5.9 C9.7,5.5 10,5.2 10.4,5.2 Z";
+        const string GlobeLines = "M1.8,8 H14.2 M8,1.8 C9.9,3.5 10.8,5.6 10.8,8 C10.8,10.4 9.9,12.5 8,14.2 C6.1,12.5 5.2,10.4 5.2,8 C5.2,5.6 6.1,3.5 8,1.8 Z";
+        const string BubbleLine = "M4,2.4 H12 C13.3,2.4 14.2,3.3 14.2,4.6 V9 C14.2,10.3 13.3,11.2 12,11.2 H8 L4.8,13.9 V11.2 H4 C2.7,11.2 1.8,10.3 1.8,9 V4.6 C1.8,3.3 2.7,2.4 4,2.4 Z";
+        const string TagLine = "M2,3.2 C2,2.5 2.5,2 3.2,2 H7.6 L13.8,8.2 C14.2,8.6 14.2,9.3 13.8,9.7 L9.7,13.8 C9.3,14.2 8.6,14.2 8.2,13.8 L2,7.6 Z";
+        const string HeartBody = "M8,14 C7.7,14 7.4,13.9 7.2,13.7 C3.6,10.8 1.3,8.7 1.3,6 C1.3,3.8 2.9,2.2 4.9,2.2 C6.2,2.2 7.3,2.8 8,3.9 C8.7,2.8 9.8,2.2 11.1,2.2 C13.1,2.2 14.7,3.8 14.7,6 C14.7,8.7 12.4,10.8 8.8,13.7 C8.6,13.9 8.3,14 8,14 Z";
+        const string ArrowOutLine = "M4,12 L12.1,3.9 M5.9,3.9 H12.1 V10.1";   // ends where a chevron that points down does
+        const string GitHubMark = "M 8 0 c 4.42 0 8 3.58 8 8 a 8.013 8.013 0 0 1 -5.45 7.59 c -0.4 0.08 -0.55 -0.17 -0.55 -0.38 0 -0.27 0.01 -1.13 0.01 -2.2 0 -0.75 -0.25 -1.23 -0.54 -1.48 1.78 -0.2 3.65 -0.88 3.65 -3.95 0 -0.88 -0.31 -1.59 -0.82 -2.15 0.08 -0.2 0.36 -1.02 -0.08 -2.12 0 0 -0.67 -0.22 -2.2 0.82 -0.64 -0.18 -1.32 -0.27 -2 -0.27 -0.68 0 -1.36 0.09 -2 0.27 -1.53 -1.03 -2.2 -0.82 -2.2 -0.82 -0.44 1.1 -0.16 1.92 -0.08 2.12 -0.51 0.56 -0.82 1.28 -0.82 2.15 0 3.06 1.86 3.75 3.64 3.95 -0.23 0.2 -0.44 0.55 -0.51 1.07 -0.46 0.21 -1.61 0.55 -2.33 -0.66 -0.15 -0.24 -0.6 -0.83 -1.23 -0.82 -0.67 0.01 -0.27 0.38 0.01 0.53 0.34 0.19 0.73 0.9 0.82 1.13 0.16 0.45 0.68 1.31 2.69 0.94 0 0.67 0.01 1.3 0.01 1.49 0 0.21 -0.15 0.45 -0.55 0.38 A 7.995 7.995 0 0 1 0 8 c 0 -4.42 3.58 -8 8 -8 Z";
+
+        /// <summary>Every stroke renders at 2 px, matching the semibold text next to the icons; only the signs at the end of a row are thinner.</summary>
         const double StrokePx = 2, RowChevronPx = 1.8;
 
         static readonly Geometry GearGeometry = BuildGear();
@@ -1634,6 +1659,11 @@ namespace EdgeMixer
                     _c.Children.Add(Line("M8,1.6 L13.4,3.6 V7.8 C13.4,11 11.2,13.3 8,14.5 C4.8,13.3 2.6,11 2.6,7.8 V3.6 Z", 1.5));
                     if (_kind == IconKind.ShieldOn) _c.Children.Add(Line("M5.7,8 L7.4,9.7 L10.5,6.4", 1.5));
                     break;
+                case IconKind.Gauge:
+                    _c.Children.Add(Line("M3.3,12.7 A6.6,6.6 0 1 1 12.7,12.7", 1.5));
+                    _c.Children.Add(Line("M8,8.6 L10.7,5.6", 1.5));
+                    _c.Children.Add(Fill("M9.3,8.6 A1.3,1.3 0 1 1 6.7,8.6 A1.3,1.3 0 1 1 9.3,8.6 Z"));
+                    break;
                 case IconKind.Download:
                     _c.Children.Add(Line("M8,2 V9.6 M4.6,6.5 L8,9.9 L11.4,6.5 M2,11.4 V12.2 C2,13.3 2.7,14 3.8,14 H12.2 C13.3,14 14,13.3 14,12.2 V11.4", 0));
                     break;
@@ -1648,6 +1678,40 @@ namespace EdgeMixer
                     thin.StrokeThickness = RowChevronPx * 16 / Math.Max(1, Width);
                     _c.Children.Add(thin);
                     break;
+                case IconKind.ArrowOut:
+                    var way = Line(ArrowOutLine, 0);
+                    way.StrokeThickness = RowChevronPx * 16 / Math.Max(1, Width);
+                    _c.Children.Add(way);
+                    break;
+                case IconKind.Squares: _c.Children.Add(Fill(FourSquares)); break;
+                case IconKind.HalfCircle:
+                    _c.Children.Add(Thin(Circle, 1.6));
+                    _c.Children.Add(Fill("M8,1.8 A6.2,6.2 0 0 1 8,14.2 Z"));
+                    break;
+                case IconKind.SideStrip:
+                    _c.Children.Add(Thin(Screen, 1.6));
+                    _c.Children.Add(Fill(ScreenStrip));
+                    break;
+                case IconKind.Globe:
+                    _c.Children.Add(Thin(Circle, 1.5));
+                    _c.Children.Add(Thin(GlobeLines, 1.3));
+                    break;
+                case IconKind.Info:
+                    _c.Children.Add(Thin(Circle, 1.6));
+                    _c.Children.Add(Thin("M8,7.6 V11", 1.7));
+                    _c.Children.Add(Fill("M9,5.1 A1,1 0 1 1 7,5.1 A1,1 0 1 1 9,5.1 Z"));
+                    break;
+                case IconKind.Issue:
+                    _c.Children.Add(Thin(Circle, 1.7));
+                    _c.Children.Add(Fill("M9.7,8 A1.7,1.7 0 1 1 6.3,8 A1.7,1.7 0 1 1 9.7,8 Z"));
+                    break;
+                case IconKind.Bubble: _c.Children.Add(Thin(BubbleLine, 1.7)); break;
+                case IconKind.Tag:
+                    _c.Children.Add(Thin(TagLine, 1.7));
+                    _c.Children.Add(Fill("M6.4,5.3 A1.1,1.1 0 1 1 4.2,5.3 A1.1,1.1 0 1 1 6.4,5.3 Z"));
+                    break;
+                case IconKind.Heart: _c.Children.Add(Fill(HeartBody)); break;
+                case IconKind.GitHub: _c.Children.Add(Fill(GitHubMark)); break;
                 case IconKind.Gear:
                     _c.Children.Add(new Path { Data = GearGeometry, Fill = Fg });
                     break;

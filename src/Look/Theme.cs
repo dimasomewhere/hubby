@@ -60,6 +60,8 @@ namespace EdgeMixer
         public static readonly SolidColorBrush Text2 = new SolidColorBrush();
         /// <summary>The value at the end of a row: solid #ACACAC in the dark theme, a little more contrast than <see cref="Text2"/>, which it is everywhere else.</summary>
         public static readonly SolidColorBrush Value = new SolidColorBrush();
+        /// <summary>The names of the groups in the settings and other small words that name something: solid #9A9A9A in the dark theme, <see cref="Text2"/> elsewhere.</summary>
+        public static readonly SolidColorBrush Caption = new SolidColorBrush();
         /// <summary>Tertiary Label (30%): less important text and idle glyphs.</summary>
         public static readonly SolidColorBrush Text3 = new SolidColorBrush();
         /// <summary>Quaternary Label (18%): barely visible text.</summary>
@@ -115,6 +117,8 @@ namespace EdgeMixer
         public static readonly SolidColorBrush Warning = new SolidColorBrush();
         /// <summary>The line of a slider. In the light theme darker than the rings, or it is lost on white.</summary>
         public static readonly SolidColorBrush Rail = new SolidColorBrush();
+        /// <summary>The whole of a limit in "Лимиты AI", under the part that is spent.</summary>
+        public static readonly SolidColorBrush LimitRail = new SolidColorBrush();
         /// <summary>The same two over the gradient of the player: a second line of text, with the symbols at rest, and the line of a slider.</summary>
         public static readonly SolidColorBrush ArtText2 = new SolidColorBrush(), ArtRail = new SolidColorBrush();
         /// <summary>The name of an app without sound: as grey as its knob, darker on white so that it stays readable.</summary>
@@ -139,7 +143,7 @@ namespace EdgeMixer
         public static bool Glass => Current == 3;
         /// <summary>Fill of the panel's body.</summary>
         public static readonly SolidColorBrush Body = new SolidColorBrush();
-        /// <summary>Background of a settings page that slides over another one.</summary>
+        /// <summary>Background of a section of the settings.</summary>
         public static readonly SolidColorBrush Page = new SolidColorBrush();
 
         /// <summary>The frame around what has the keyboard focus.</summary>
@@ -260,10 +264,12 @@ namespace EdgeMixer
             }
             bool plain = HighContrast || Current == 2;
             ArtText2.Color = HighContrast ? Text2.Color : plain ? C(0x3C3C43) : A(0xFFFFFF, 0.94);
+            LimitRail.Color = Current == 0 ? C(0x3A3A3A) : Rail.Color;
             ArtRail.Color = plain ? Rail.Color : A(0xFFFFFF, 0.28);
             DeviceCell.Color = plain ? Cell.Color : Glass ? A(0xFFFFFF, 0.09) : C(0x1A1A1A);
             DeviceTrack.Color = plain ? Track.Color : A(0xFFFFFF, 0.2);
             Value.Color = Current == 0 ? C(0xACACAC) : Text2.Color;
+            Caption.Color = Current == 0 ? C(0x9A9A9A) : Text2.Color;
             Keycap.Color = HighContrast ? ChipHover.Color : Glass ? Chip.Color : C(Current == 2 ? 0xDDDDDDu : 0x303030u);
             CellPress.Color = Current == 0 ? C(0x292929) : CellHover.Color;
             Veil.Color = HighContrast ? CellHover.Color : Current == 2 ? A(0x000000, 0.04) : A(0xFFFFFF, 0.05);

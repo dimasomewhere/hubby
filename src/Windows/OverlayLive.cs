@@ -42,13 +42,13 @@ namespace EdgeMixer
         void RenewPage()
         {
             if (_big != Big.Settings) return;
-            if (_subPage == _placePage) FillMonitors();
-            else if (_subPage == _playerPage && DateTime.Now - _browsersAt > TimeSpan.FromSeconds(3))
+            if (_page == _placePage) FillMonitors();
+            else if (_page == _playerPage && DateTime.Now - _browsersAt > TimeSpan.FromSeconds(3))
             {
                 _browsersAt = DateTime.Now;
                 FillBrowsers();
             }
-            if (_focus != null && !_root.IsAncestorOf(_focus)) FocusOn(_navBack);   // its row was made anew
+            if (_focus != null && !_root.IsAncestorOf(_focus)) FocusOn(_at.Row);   // its row was made anew
         }
 
         // ---- what is under the pointer stays there ----
