@@ -17,8 +17,9 @@ namespace EdgeMixer
     {
         const double PadX = Dim.CardEdge, Icon = Dim.RingIcon, Sign = 20, TextX = PadX + Icon + Dim.Gap;   // PadX: like the text in the card of a ring
         // A row: the icon, as large as in its ring, with the name beside it, and under both the slider, from the edge of the icon
-        // on. The pill with the number is 5 higher than the dot and must not touch the letters over it.
-        const double Block = Icon + 8 + MiniSlider.Dot, RowH = Block + Dim.CardInside;
+        // on. The pill with the number is 9 higher than the line at both sides: it must not touch the letters over it, and it
+        // reaches 1 below its row.
+        const double Block = Icon + 12 + MiniSlider.Line, RowH = Block + Dim.CardInside;
         const double BodyY = Dim.PanelBody - 8, Footer = Dim.PanelFooter - 8;   // the rows have 8 of their own above and below
         /// <summary>How much wider the padding on the side of the rounded end is.</summary>
         public const double PadMore = PadX - Dim.G;
@@ -71,7 +72,7 @@ namespace EdgeMixer
                 Access.Of(IconArea).Round = 40;
                 Root.Children.Add(IconArea);
 
-                _name = Ui.T("", Ui.FsHeading, _nameInk, Ui.Strong);
+                _name = Ui.T("", Ui.FsHeading, _nameInk, Ui.Medium);
                 _name.Width = TotalW - TextX - Dim.G;
                 _name.FlowDirection = FlowDirection.LeftToRight;   // app names are mostly Latin
                 _name.IsHitTestVisible = false;
@@ -80,17 +81,17 @@ namespace EdgeMixer
                 Root.Children.Add(_name);
 
                 SetLeft(Slider, PadX);
-                SetTop(Slider, RowH / 2 + Block / 2 - MiniSlider.Dot / 2 - Slider.Height / 2);
-                Slider.ValueChanged += v => { App.SetVolume(v, v > 0); if (!App.Mute) _mute.Snap(0); };   // the knob is where it was put
+                SetTop(Slider, RowH / 2 + Block / 2 - MiniSlider.Line / 2 - Slider.Height / 2);
+                Slider.ValueChanged += v => { App.SetVolume(v, v > 0); if (!App.Mute) _mute.Snap(0); };   // the fill ends where it was put
                 Slider.Real = () => App.Volume;
-                Access.Of(Slider).Value = () => App.Volume;   // the knob is still on its way when a key repeats
+                Access.Of(Slider).Value = () => App.Volume;   // the slider is still on its way when a key repeats
                 Root.Children.Add(Slider);
             }
 
             /// <summary>The sound is on or off already when the panel opens, or comes back with a turn of the wheel: nothing moves.</summary>
             public void Still() => _mute.Snap(App.Mute ? 1 : 0);
 
-            /// <summary>The wheel over the row: the knob shows the number at once.</summary>
+            /// <summary>The wheel over the row: the pill shows the number at once.</summary>
             public void Turned() { if (!App.Mute) _mute.Snap(0); Slider.Show(App.Mute ? 0 : App.Volume); }
 
             public void Describe()
@@ -113,7 +114,7 @@ namespace EdgeMixer
                 double m = App.Mute ? 1 : 0;
                 if (_mute.Target != m)
                 {
-                    // as on the cards: without sound the knob goes to the beginning, the volume itself is kept
+                    // as on the cards: without sound the fill goes to the beginning, the volume itself is kept
                     if (m == 1 && App.Volume > 0) Slider.Hush();
                     _mute.Go(m, m == 1 ? 220 : 180, always: true);
                     Describe();
@@ -193,9 +194,10 @@ namespace EdgeMixer
             for (int i = 0; i < apps.Count; i++)
             {
                 var r = _rows.FirstOrDefault(x => x.App == apps[i]);
-                if (r != null && !r.Leaving) { r.Y.Target = i * RowH; continue; }
+                if (r != null && !r.Leaving) { r.Y.Target = i * RowH; SetZIndex(r.Root, i); continue; }
                 if (r != null) { Detach(r); _rows.Remove(r); }
                 if (!_made.TryGetValue(apps[i], out r)) _made[apps[i]] = r = new Row(apps[i]);
+                SetZIndex(r.Root, i);   // a slider reaches a little below its row: there the next row gets the pointer
                 r.Leaving = false;
                 r.Describe();
                 r.Y.Snap(i * RowH);
@@ -230,7 +232,7 @@ namespace EdgeMixer
             _list.Height = Math.Max(0, _listH.Value);
             SetTop(_list, -_scroll);
             Height = Math.Max(0, height);
-            _view.Height = Math.Max(0, height - BodyY - Footer);
+            _view.Height = Math.Max(0, height - BodyY - Footer + 1);   // the pill of the last row
             return moving;
         }
 
