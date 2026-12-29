@@ -115,6 +115,11 @@ namespace EdgeMixer
 
         internal bool TestUnreadable;   // the self-test: Windows does not answer when asked for the volume
         float _lastVolume;
+        bool _lastMute, _had;   // _had: it has had a sound session
+        /// <summary>The sound moves to another output: for a moment there may be no session, the volume and the mute stay as they were.</summary>
+        bool Between => _had && MuteSince is DateTime at && DateTime.Now - at < AudioService.Move;
+        /// <summary>Since when it has no sound session; null while it has one.</summary>
+        internal DateTime? MuteSince;
 
         /// <summary>One step louder or quieter. Does nothing while the volume cannot be read: a step from a guess
         /// would jump.</summary>
@@ -147,7 +152,8 @@ namespace EdgeMixer
                 else if (IsMaster) v = Owner.Device?.AudioEndpointVolume.MasterVolumeLevelScalar;
                 else if (IsMic) v = Owner.Microphones.Volume;
                 // no session yet: Windows starts a new app at full volume
-                else v = Sessions.Count > 0 ? Sessions.Max(s => s.SimpleAudioVolume.Volume) : PendingVolume ?? 1f;
+                else if (Sessions.Count > 0) (v, _had) = (Sessions.Max(s => s.SimpleAudioVolume.Volume), true);
+                else v = PendingVolume ?? (Between ? _lastVolume : 1f);
                 if (v is float read) _lastVolume = read;
                 return v;
             }
@@ -183,8 +189,8 @@ namespace EdgeMixer
                     if (Sample) return PendingMute ?? false;
                     if (IsMaster) return Owner.Device?.AudioEndpointVolume.Mute ?? false;
                     if (IsMic) return Owner.Microphones.Mute;
-                    if (Sessions.Count == 0) return PendingMute ?? false;
-                    return Sessions.All(s => s.SimpleAudioVolume.Mute);
+                    if (Sessions.Count == 0) return PendingMute ?? (Between && _lastMute);
+                    return _lastMute = Sessions.All(s => s.SimpleAudioVolume.Mute);
                 }
                 catch (Exception ex) { Log.Error("Audio.Mute.get " + Key, ex); return false; }
             }
@@ -394,6 +400,7 @@ namespace EdgeMixer
         public AudioApp AppBySource(string aumid)
         {
             if (string.IsNullOrEmpty(aumid)) return null;
+            if (TestSource != null) return TestSource(aumid);
             if (_keyByAumid.TryGetValue(aumid, out var key) && _apps.TryGetValue(key, out var known)) return known;
             if (DateTime.Now - _aumidScanAt > TimeSpan.FromSeconds(2))
             {
@@ -463,12 +470,11 @@ namespace EdgeMixer
                 var dev = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
                 if (dev.ID != _deviceId)
                 {
-                    ClearSessions();
-                    _apps.Clear();
+                    LeaveOutput(now);
                     Device?.Dispose();
                     Device = dev;
                     _deviceId = dev.ID;
-                    _othersAt = _scanAt = DateTime.MinValue;   // the list is empty: fill it now, not at the next turn
+                    _othersAt = _scanAt = DateTime.MinValue;   // the sessions are looked for now, not at the next turn
                     DeviceName = NameOf(dev);
                     Master.Name = DeviceName;
                 }
@@ -478,10 +484,10 @@ namespace EdgeMixer
             {
                 // no default output right now (unplugged, audio service restarting): drop the old endpoint properly
                 Log.Error("Audio.Refresh device", ex);
-                ClearSessions();
-                _apps.Clear();
+                if (Device != null) LeaveOutput(now);
                 Device?.Dispose();
                 Device = null; _deviceId = null;
+                if (!Moving(now)) _apps.Clear();
                 DeviceName = "";
                 Master.Name = Loc.S("Нет устройства вывода", "No output device");
                 return;
@@ -552,8 +558,7 @@ namespace EdgeMixer
             catch (Exception ex) { Log.Error("Audio.Refresh sessions", ex); _othersAt = DateTime.MinValue; }
 
             ScanAudioCapable(now);
-            foreach (var dead in _apps.Where(kv => kv.Value.Sessions.Count == 0 && !kv.Value.CanPlay).Select(kv => kv.Key).ToList())
-                _apps.Remove(dead);
+            DropGone(now);
             foreach (var a in _apps.Values)
             {
                 ApplyPending(a);
@@ -1035,6 +1040,60 @@ namespace EdgeMixer
             [PreserveSig] int SetPropertyValue([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr key, IntPtr value);
             [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
             [PreserveSig] int SetEndpointVisibility([MarshalAs(UnmanagedType.LPWStr)] string id, int visible);
+        }
+
+        DateTime _movedAt = DateTime.MinValue;
+        internal static readonly TimeSpan Move = TimeSpan.FromSeconds(3);
+        bool Moving(DateTime now) => now - _movedAt < Move;
+
+        /// <summary>The default output is another one or gone. The apps stay the same objects: their rings, the open card and the player hang on them.</summary>
+        void LeaveOutput(DateTime now)
+        {
+            ClearSessions();
+            _movedAt = now;
+            foreach (var a in _apps.Values) a.MuteSince ??= now;
+        }
+
+        /// <summary>Apps without sound and without a window go: at once when they were closed, else after a moment, because the sound may be on its way
+        /// to another output, that of Windows or the one chosen for the app.</summary>
+        void DropGone(DateTime now)
+        {
+            foreach (var (key, a) in _apps.ToList())
+            {
+                if (a.Sessions.Count > 0) { a.MuteSince = null; continue; }
+                a.MuteSince ??= now;
+                if (!a.CanPlay && !Moving(now) && (now - a.MuteSince >= Move || !Runs(a))) _apps.Remove(key);
+            }
+        }
+
+        internal HashSet<string> TestRuns;   // the self-test: sample apps without sound whose program has not ended
+
+        bool Runs(AudioApp a)
+        {
+            if (a.Sample) return TestRuns?.Contains(a.Key) == true;
+            foreach (int pid in a.StreamsByPid.Keys.Append(a.Pid))
+            {
+                IntPtr h = pid > 0 ? OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid) : IntPtr.Zero;
+                if (h == IntPtr.Zero) continue;
+                CloseHandle(h);
+                return true;
+            }
+            return false;
+        }
+
+        internal Func<string, AudioApp> TestSource;   // the self-test: whose track it is
+
+        internal void TestApps(params AudioApp[] apps) { _apps.Clear(); foreach (var a in apps) _apps[a.Key] = a; }
+
+        /// <summary>The self-test: one look at the sound with these apps found by Windows, after a change of the output or without one.</summary>
+        internal void TestLook(DateTime now, bool moved, params AudioApp[] found)
+        {
+            if (moved) LeaveOutput(now);
+            foreach (var f in found)
+                if (!_apps.ContainsKey(f.Key))
+                    _apps[f.Key] = new AudioApp { Key = f.Key, PinKey = f.PinKey, Name = f.Name, Path = f.Path, Icon = f.Icon, Own = f.Own, IsSystem = f.IsSystem, Owner = this, Sample = true, FirstSeen = f.FirstSeen, Volume = f.Volume, Mute = f.Mute };
+            foreach (var a in _apps.Values) if (a.CanPlay = found.Any(f => f.Key == a.Key)) a.MuteSince = null;
+            DropGone(now);
         }
 
         void ClearSessions()
