@@ -3848,7 +3848,7 @@ namespace EdgeMixer
                         if (favourites < 0) swCut.Add($"{Loc.Lang} VPN {favourites:0.0}");
                     }
                 _settings.LeftEdge = swEdge; Placement(); SetLanguage(swLang); Run(); UpdateLayout();
-                Check($"switches: 52x24 with a knob of 32x20 in the settings ({swBig}), 40x18 with one of 22x14 in the menu ({swSmall}), flat and round, 2 around the knob on and off " + string.Join(", ", swShape.Take(4)), swShape.Count == 0 && swBig == 17 && swSmall == 2);
+                Check($"switches: 52x24 with a knob of 32x20 in the settings ({swBig}), 40x18 with one of 22x14 in the menu ({swSmall}), flat and round, 2 around the knob on and off " + string.Join(", ", swShape.Take(4)), swShape.Count == 0 && swBig == 20 && swSmall == 2);
                 Check("switches: a pressed knob stretches to the middle and never leaves its track " + string.Join(", ", swPressed), swPressed.Count == 0);
                 Check("switches: 16 from the edge of the frame in the settings, in line with the slider in the menu, at both edges in every language " + string.Join(", ", swPlace.Take(6)), swPlace.Count == 0);
                 Check($"switches: no label is cut in any language (least room {swLeast:0.0}) " + string.Join(", ", swCut.Distinct()), swCut.Count == 0);
