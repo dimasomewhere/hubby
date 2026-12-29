@@ -2,6 +2,15 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.1.9.3
+### New
+- "Show Discord" in the settings, under Discord and Panel: takes Discord off the column. Its volume and Solo stay as they were
+- "Animations" in the settings, under Player: stops the moving gradient and the bars of the playing song
+
+### Changed
+- Hidden apps open on a screen of their own: Settings → Panel → "Hidden apps". The row shows how many there are
+- The icons of muted apps are no longer crossed out, they just fade
+
 ## 0.1.9.2
 ### New
 - Usage limits of Claude and Codex in a card of the column: how much is used and when it resets. The button appears if Claude Code or Codex is installed. Codex was tested with real data, Claude only on sample answers, so tell us if something is wrong
