@@ -28,6 +28,8 @@ namespace EdgeMixer
         public Action<double> SetValue;
         /// <summary>What the top of a slider stands for: 1 is 100 %.</summary>
         public double Max = 1;
+        /// <summary>One press of an arrow key, as a part of the whole slider; 0 is 1 %.</summary>
+        public double Step;
         public Func<bool> Enabled = () => true;
         /// <summary>Shape of the focus frame: a circle of this size in the middle of the element, else its bounds with rounded corners.</summary>
         public double Round, Radius = 10;
@@ -109,8 +111,8 @@ namespace EdgeMixer
             public bool IsReadOnly => !_a.Enabled();
             public double Minimum => 0;
             public double Maximum => 100 * _a.Max;
-            public double SmallChange => 1;
-            public double LargeChange => 10;
+            public double SmallChange => _a.Step > 0 ? _a.Step * 100 : 1;
+            public double LargeChange => 10 * SmallChange;
         }
     }
 
