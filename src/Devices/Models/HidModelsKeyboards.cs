@@ -90,9 +90,10 @@ namespace EdgeMixer
         }
 
         /// <summary>A question wakes this mouse, and its receiver answers from memory. So it is asked only after it has said by itself that the mouse is in use.</summary>
-        static HidCharge Aula8K(HidTalk t)
+        static HidCharge Aula8K(HidTalk t) => Aula8K(t, title => title.Equals("AULA-8K Dongle", StringComparison.OrdinalIgnoreCase));
+        static HidCharge Aula8K(HidTalk t, Func<string, bool> ours)
         {
-            var port = t.Port(p => p.Interface == 1 && EvisionPort(p, 64) && p.Title?.Trim().Equals("AULA-8K Dongle", StringComparison.OrdinalIgnoreCase) == true);
+            var port = t.Port(p => p.Interface == 1 && EvisionPort(p, 64) && ours(p.Title?.Trim() ?? ""));
             if (port == null || t.Listen(port, 800, a => a.Length > 8 && a[0] == 4 && a[1] == 0xAA && a[2] == 0 && a[3] == 0xAA) is not byte[] link || link[8] != 0xFF) return null;
             return t.Say(p => p == port, new byte[] { 4, 0, 0, 0x1A }, d => d.Length > 9 && Begins(d, 4, 0, 0, 0x1A, 0, 0, 0, 0)) is byte[] r && r[8] > 0 && r[9] <= 2 ? HidCharge.Of(r[8], r[9] == 1) : null;
         }
@@ -141,7 +142,9 @@ namespace EdgeMixer
             var sonix = t.Port(p => p.In == 33 && p.Out == 33 && (t.Product == 0xFEFC ? p.Page == 0xFF80 && p.Usage == 1 : p.Page == 0xFF60 && p.Usage == 0x61) && (p.Vendor == 0x0C45 || p.Vendor == Apple && p.Interface == 3));
             if (sonix != null) return SonixBoard(t, sonix);
             var by = t.Port(p => p.Page == 0xFF02 && p.Usage == 2 && p.In == 20 && p.Out == 20);
-            return by == null ? null : ByBoard(t, by);
+            if (by != null) return ByBoard(t, by);
+            // IO Aurora Pro, a mouse with the numbers of these keyboards
+            return t.Ports[0].Vendor == CompX && t.Product == 0xFB40 && AskFrame(t, Ping.Before, 1, false) is HidCharge c ? c with { Name = "IO Aurora Pro", Kind = DeviceKind.Mouse } : null;
         }
 
         static HidCharge SonixBoard(HidTalk t, IHidPort port)

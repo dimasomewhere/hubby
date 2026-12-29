@@ -180,7 +180,7 @@ namespace EdgeMixer
         static IEnumerable<HidModel> LogitechModels()
         {
             IEnumerable<HidModel> Ears(string name, int[] pids, Func<HidTalk, HidCharge> talk, int[] wire = null) => Row(Logitech, DeviceKind.Headphones, name, pids, wire ?? None, talk);
-            // The G435 (0ACB) is missing on purpose: through its receiver the charge can only be had in the mode for new firmware, which stops the sound.
+            // The G435 (0ACB) must not be listed here: its receiver tells the charge only in the mode for new firmware, without sound. See HidG435.cs.
             var ears = new[]
             {
                 Ears("Logitech G533", Ids(0x0A66), t => FixedPlace(t, At(0xFF43, 0x0202, 3), 0x07, 0x01, (4200, 100), (3850, 50), (3790, 30), (3750, 20), (3680, 5), (3330, 0))),
