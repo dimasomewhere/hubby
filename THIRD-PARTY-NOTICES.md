@@ -42,12 +42,12 @@ The installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php), whi
 Откуда известны запросы заряда по HID и на какие проекты ссылаются BatteryTray и BatteryHub, написано в [docs/hid-charge.md](docs/hid-charge.md).
 Протокол мышей и клавиатур Razer описан в проекте [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0); его код сюда не включён.
 Таблица «напряжение и заряд» для Logitech (13 точек, `src/Devices/Models/HidModelsBrands.cs`) совпадает с таблицей [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0 или новее).
-Порядок запроса заряда Logitech G435 известен из проектов [HaloBattery](https://github.com/HeyOkay/HaloBattery) (GPL-3.0) и [g435-lightspeed-battery](https://github.com/fr0styJS/g435-lightspeed-battery); код в `src/Devices/HidG435.cs` свой.
+Порядок запроса заряда Logitech G435 известен из проектов [HaloBattery](https://github.com/HeyOkay/HaloBattery) (GPL-3.0), [g435-lightspeed-battery](https://github.com/fr0styJS/g435-lightspeed-battery) и [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) (GPL-3.0), который ссылается на [logitech-g435-battery](https://github.com/deddroid/logitech-g435-battery) (MIT), [g435-battery-percentage](https://github.com/portyporty/g435-battery-percentage) (MIT) и [TaskbarVitals](https://github.com/symNistaken/TaskbarVitals) (GPL-3.0); код в `src/Devices/HidG435.cs` свой.
 
 The sources of the HID battery requests, and the projects BatteryTray and BatteryHub refer to, are listed in [docs/hid-charge.md](docs/hid-charge.md) (in Russian).
 The protocol of Razer mice and keyboards is documented by [OpenRazer](https://github.com/openrazer/openrazer) (GPL-2.0); none of its code is included.
 The voltage table for Logitech devices (13 points, `src/Devices/Models/HidModelsBrands.cs`) is the same as that of [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0 or later).
-The battery request of the Logitech G435 is known from [HaloBattery](https://github.com/HeyOkay/HaloBattery) (GPL-3.0) and [g435-lightspeed-battery](https://github.com/fr0styJS/g435-lightspeed-battery); the code in `src/Devices/HidG435.cs` is our own.
+The battery request of the Logitech G435 is known from [HaloBattery](https://github.com/HeyOkay/HaloBattery) (GPL-3.0), [g435-lightspeed-battery](https://github.com/fr0styJS/g435-lightspeed-battery) and [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor) (GPL-3.0), which refers to [logitech-g435-battery](https://github.com/deddroid/logitech-g435-battery) (MIT), [g435-battery-percentage](https://github.com/portyporty/g435-battery-percentage) (MIT) and [TaskbarVitals](https://github.com/symNistaken/TaskbarVitals) (GPL-3.0); the code in `src/Devices/HidG435.cs` is our own.
 
 ## Названия и логотипы · Names and logos
 

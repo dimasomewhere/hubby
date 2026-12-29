@@ -8,7 +8,8 @@
 - Each person in a Discord voice channel has a mute button. It mutes them only for you
 - A wave of light runs along the folded handle every 7 seconds. You can turn it off or pick its colour in Settings → Theme
 - Battery level is shown for many more mice, keyboards, headphones and gamepads. We could not test these models on real devices, so tell us if something is wrong
-- Battery level of the Logitech G435 through its receiver, also not tested on a real headset. To read it, Hubby puts the receiver into firmware mode for about a second. This happens only after the headset has been silent for a while, and at most once every 15 minutes. There is a small risk of a failure, and there is no separate switch for it yet
+- Battery level of the Logitech G435 through its receiver, not tested on a real headset. The newer receiver is read without firmware mode
+- With the older G435 receiver Hubby has to switch it to firmware mode for about a second, and the sound stops for that time. It does this only when the headset has been silent for a while, at most once every 15 minutes. There is a small risk of a failure, and there is no separate switch for it
 - If the app that is playing is hidden, its player has a menu with "Show in panel again"
 
 ### Changed
@@ -22,6 +23,10 @@
 
 ### Fixed
 - If an update fails, the previous version is put back
+- Razer mice and keyboards: the battery level no longer disappears when the mouse sleeps or misses a request, and more models are read. Not tested on real devices
+- A device that was not ready right after you plugged it in now shows its battery level by itself, without restarting Hubby
+- If you pair another device with a Logitech receiver, Hubby shows its name and battery level within about ten minutes
+- A single wrong 0 % reading no longer causes a low battery notification
 
 To go back to 0.1.8 or older, uninstall Hubby first. Your settings stay.
 
